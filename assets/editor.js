@@ -217,7 +217,7 @@
 			try {
 				const record = await write( () => video.id
 					? api( '/' + video.id, 'PATCH', { title: value, uses: video.uses, autoNumber: number } )
-					: api( '', 'POST', { title: value, token, autoNumber: number } ) );
+					: api( '', 'POST', { title: value, token, autoNumber: number, provider: panel.dataset.provider } ) );
 				saved( record );
 				if ( title.value.trim() === value ) title.value = record.title;
 				if ( title.value === record.title && autoNumber === record.autoNumber ) {

@@ -9,7 +9,9 @@ Install this directory as the `hw-video` plugin on WordPress 6.5+ with PHP 7.4+ 
 1. In [Mux Access Tokens](https://dashboard.mux.com/settings/access-tokens), create a token for the intended environment. Enable Mux Video Read and Write only.
 2. Set `MUX_TOKEN_ID` and `MUX_TOKEN_SECRET` in the PHP server environment. Alternatively define `HW_VIDEO_MUX_TOKEN_ID` and `HW_VIDEO_MUX_TOKEN_SECRET` in the site's private WordPress configuration before loading WordPress. Constants override environment variables. Keep both values outside the plugin, browser and repository.
 3. Confirm the Videos panel says **Mux test mode**. A test upload creates a real, public, watermarked Mux asset. Mux limits it to 10 seconds and deletes it after 24 hours. Expired entries can be detached and are excluded from library searches.
-4. For permanent, potentially billable assets, explicitly set `define( 'HW_VIDEO_MUX_TEST', false );` in the site configuration. Only use this with the intended Mux environment. Playback is public to anyone with the link, even for draft products. Only upload public material and keep personal information out of titles.
+4. For permanent, potentially billable uploads, open **WooCommerce → HW Video**, uncheck **Test mode** and click **Save Changes**. Reopen any product editors that were already open. Only use this with the intended Mux environment. Playback is public to anyone with the link, even for draft products. Only upload public material and keep personal information out of titles.
+
+Test mode defaults to on. Switching modes changes the active library and the clips shown on product pages. It does not convert or delete clips. Returning to test mode disables automatic cleanup. Permanent uploads must be enabled again if the site URL changes. A server-defined `HW_VIDEO_MUX_TEST` overrides the checkbox and locks it to the configured mode. Remove that constant to manage the mode from WordPress.
 
 Without credentials the simulator is available only in WordPress environments marked `local` or `development`. Incomplete credentials disable the panel. The simulator, test assets and permanent assets have separate library views. Keep a site's Mux environment consistent when rotating tokens.
 
@@ -66,6 +68,7 @@ Run on a disposable local installation with WooCommerce and HW Video active. Lea
 ```sh
 MUX_TOKEN_ID= MUX_TOKEN_SECRET= wp eval-file wp-content/plugins/hw-video/tests/integration.php --user="$TEST_ADMIN"
 MUX_TOKEN_ID=fixture-id MUX_TOKEN_SECRET=fixture-secret wp eval-file wp-content/plugins/hw-video/tests/mux.php --user="$TEST_ADMIN"
+MUX_TOKEN_ID=fixture-id MUX_TOKEN_SECRET=fixture-secret wp eval-file wp-content/plugins/hw-video/tests/mode.php --user="$TEST_ADMIN"
 MUX_TOKEN_ID= MUX_TOKEN_SECRET= wp eval-file wp-content/plugins/hw-video/tests/litter.php --user="$TEST_ADMIN"
 MUX_TOKEN_ID=fixture-id MUX_TOKEN_SECRET=fixture-secret wp eval-file wp-content/plugins/hw-video/tests/cleanup.php --user="$TEST_ADMIN"
 node --check wp-content/plugins/hw-video/assets/litter.js
@@ -76,6 +79,10 @@ node --check wp-content/plugins/hw-video/assets/player.js
 ```
 
 ## Changelog
+
+### 0.4.2 — 2026-12-29
+
+Added a Test mode checkbox under WooCommerce → HW Video. Product editors opened in test mode cannot start permanent uploads after a mode change.
 
 ### 0.4.1 — 2026-12-29
 

@@ -12,7 +12,12 @@ function hw_video_credentials() {
 function hw_video_provider() {
 	list( $id, $secret ) = hw_video_credentials();
 	if ( $id && $secret ) {
-		return defined( 'HW_VIDEO_MUX_TEST' ) && false === HW_VIDEO_MUX_TEST ? 'mux' : 'mux-test';
+		if ( defined( 'HW_VIDEO_MUX_TEST' ) ) {
+			return false === HW_VIDEO_MUX_TEST ? 'mux' : 'mux-test';
+		}
+		// A database copy must not enable billable uploads on another site.
+		$settings = hw_video_settings();
+		return false === $settings['test_mode'] && home_url() === $settings['site'] ? 'mux' : 'mux-test';
 	}
 	return ! $id && ! $secret && in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ? 'simulated' : '';
 }

@@ -38,6 +38,7 @@ function hw_video_register_routes() {
 			array( 'POST', 'hw_video_create', array(
 				'title'      => $title,
 				'autoNumber' => $auto_number,
+					'provider'   => array( 'type' => 'string', 'enum' => array( 'simulated', 'mux-test', 'mux' ) ),
 				'token'      => array( 'type' => 'string', 'required' => true, 'pattern' => '^[a-f0-9]{32}$' ),
 			) ),
 			array( 'PUT', 'hw_video_sort', array(
@@ -199,6 +200,11 @@ function hw_video_title( $request ) {
 }
 
 function hw_video_create( $request ) {
+	// Older editor tabs do not send a provider. Never let them opt into billable uploads.
+	$provider = hw_video_provider();
+	if ( ( isset( $request['provider'] ) || 'mux' === $provider ) && $request['provider'] !== $provider ) {
+		return new WP_Error( 'hw_video_mode_changed', __( 'The upload mode changed. Save your product and reopen the editor before uploading.', 'hw-video' ), array( 'status' => 409 ) );
+	}
 	$title = hw_video_title( $request );
 	if ( is_wp_error( $title ) ) {
 		return $title;
@@ -206,7 +212,7 @@ function hw_video_create( $request ) {
 
 	// A retry after a lost response should reconnect the same upload.
 	$product_id = (int) $request->get_url_params()['product_id'];
-	$slug = hw_video_provider() . '-' . get_current_user_id() . '-' . $product_id . '-' . $request['token'];
+	$slug = $provider . '-' . get_current_user_id() . '-' . $product_id . '-' . $request['token'];
 	$existing = get_page_by_path( $slug, OBJECT, array( 'hw_video' ) );
 	$id = $existing ? $existing->ID : wp_insert_post(
 		wp_slash( array(
@@ -214,7 +220,7 @@ function hw_video_create( $request ) {
 			'post_status' => 'private',
 			'post_name'   => $slug,
 			'post_title'  => $title,
-			'meta_input'  => array( '_hw_video_provider' => hw_video_provider() ),
+			'meta_input'  => array( '_hw_video_provider' => $provider ),
 		) ),
 		true
 	);
