@@ -38,9 +38,9 @@ Open a product with permission to edit it and upload files. The **Videos** panel
 In **WooCommerce → HW Video**, administrators can change the product meta keys used for mother and birthday. The defaults are `mother` and `birthday`. Use the ACF field name, not the label or field key. Ordinary saved product meta works without ACF. The classic editor also reads unsaved top-level ACF fields.
 
 - Mother can be a single post ID, a single-item relationship or an exact text value. Prefer an ID when two mothers might share a name. Dates must be valid `YYYYMMDD` (ACF date picker storage) or `YYYY-MM-DD`. Missing or ambiguous values disable matching.
-- On a ready clip, open **Share with litter**. Only editable, non-trashed puppies with the same mother and birthday appear. Check the intended puppies and choose **Share with selected**. The clip appends to each puppy's existing videos. Each product keeps its own order. Previously linked puppies are checked and disabled.
-- Sharing also marks the clip for future matches. Choose **Mark for later only** to suggest a clip before the other puppies exist. Marking stops automatic title changes. Give the clip a litter-wide title. Marking and sharing take effect immediately, even on a draft.
-- **Videos from this litter** offers marked clips to new puppies. Click a title to add it. Suggestions never attach themselves. **Stop suggesting for this litter** leaves existing links in place. If the mother or birthday was wrong, stop suggestions for the old litter before marking the corrected one.
+- Once the mother and birthday are set, check **Litter video** on a ready clip. It saves immediately and suggests the clip to future matches, even if this is the first puppy. Give the clip a litter-wide title because marking it stops automatic title changes.
+- Matching puppies appear below the checkbox. Select the ones you want and choose **Share with selected**. Already linked puppies are checked and disabled. Each puppy keeps its own video order.
+- On another matching puppy, choose a title under **Videos from this litter** to attach it. Unchecking **Litter video** stops suggestions for the whole litter and keeps existing links. If the mother or birthday was wrong, uncheck the box before changing the litter details.
 - **Use existing video** remains available for manual reuse regardless of litter fields.
 
 ## Optional automatic cleanup
@@ -88,6 +88,10 @@ node --check wp-content/plugins/hw-video/assets/player.js
 ```
 
 ## Changelog
+
+### 0.4.5 — 2026-12-29
+
+Replaced the separate sharing and suggestion actions with a Litter video checkbox that reveals matching puppies and enables future suggestions.
 
 ### 0.4.4 — 2026-12-29
 

@@ -1,7 +1,7 @@
 // Read unsaved ACF values without requiring ACF on sites using ordinary post meta.
 window.hwVideoLitter = function ( panel, api, write, element, button, libraryLink ) {
 	'use strict';
-	const { __, sprintf } = wp.i18n;
+	const { __ } = wp.i18n;
 	const suggestions = panel.querySelector( '.hwv-suggestions' );
 	const status = panel.querySelector( '.hwv-status' );
 	const selectors = Object.fromEntries( [ 'mother', 'birthday' ].map( key => [
@@ -25,62 +25,82 @@ window.hwVideoLitter = function ( panel, api, write, element, button, libraryLin
 		return values;
 	}
 
+	const saving = new WeakSet();
+
 	function render( row ) {
 		const box = row.querySelector( '.hwv-sharing' );
-		if ( ! box ) return;
+		if ( ! box || saving.has( row ) ) return;
+
+		// A title save or a change to another clip can redraw the list mid-selection.
+		const selected = () => Array.from( box.querySelectorAll( '.hwv-puppies input:checked:enabled' ), el => Number( el.value ) );
+		const keep = box.dataset.key === current?.key ? selected() : [];
 		box.replaceChildren();
 		if ( ! current?.key || ! row.dataset.id || row.dataset.ready !== 'true' ) return;
 
 		const id = Number( row.dataset.id );
+		const key = current.key;
 		const marked = current.attached.includes( id );
-		const details = element( 'details', '' );
-		details.append( element( 'summary', '', marked ? __( 'Litter video', 'hw-video' ) : __( 'Share with litter', 'hw-video' ) ) );
-		details.append( element( 'p', '', sprintf( __( 'Same mother · Born %s', 'hw-video' ), current.birthday ) ) );
+		box.dataset.key = key;
+		const label = element( 'label', 'hwv-litter' );
+		const toggle = document.createElement( 'input' );
+		toggle.type = 'checkbox';
+		toggle.checked = marked;
+		toggle.onchange = () => save( toggle.checked ? 'mark' : 'unmark' );
+		label.append( toggle, __( 'Litter video', 'hw-video' ) );
+		box.append( label );
+		if ( ! marked ) return;
+
+		if ( ! current.puppies.length ) {
+			box.append( element( 'p', '', __( 'No other puppies in this litter yet.', 'hw-video' ) ) );
+			return;
+		}
+
 		const choices = element( 'div', 'hwv-puppies' );
-		let available = 0;
+		choices.setAttribute( 'role', 'group' );
+		choices.setAttribute( 'aria-label', __( 'Matching littermates', 'hw-video' ) );
+		let available = false;
 		for ( const puppy of current.puppies ) {
-			const label = element( 'label', '' );
+			const choice = element( 'label', '' );
 			const check = document.createElement( 'input' );
 			check.type = 'checkbox';
 			check.value = puppy.id;
-			check.checked = check.disabled = puppy.videos.includes( id );
-			if ( ! check.disabled ) available++;
-			label.append( check, puppy.title || '#' + puppy.id );
-			choices.append( label );
+			check.disabled = puppy.videos.includes( id );
+			check.checked = check.disabled || keep.includes( puppy.id );
+			if ( ! check.disabled ) available = true;
+			choice.append( check, puppy.title || '#' + puppy.id );
+			choices.append( choice );
 		}
-		if ( current.puppies.length ) details.append( choices );
-		else details.append( element( 'p', '', __( 'No matching puppies yet.', 'hw-video' ) ) );
+		box.append( choices );
+		if ( available ) {
+			const submit = button( __( 'Share with selected', 'hw-video' ), () => save( 'share', selected() ) );
+			submit.className = 'button button-secondary';
+			submit.disabled = ! selected().length;
+			choices.onchange = () => { submit.disabled = ! selected().length; };
+			box.append( submit );
+		}
 
-		details.append( element( 'p', '', __( 'Litter videos are offered to future matches. Each puppy must be selected before sharing.', 'hw-video' ) ) );
-		const selected = () => Array.from( choices.querySelectorAll( 'input:checked:enabled' ), el => Number( el.value ) );
-		const key = current.key;
-		const submit = button( __( 'Share with selected', 'hw-video' ), () => share( 'share' ) );
-		submit.className = 'button button-secondary';
-		submit.disabled = true;
-		choices.onchange = () => { submit.disabled = ! selected().length; };
-		if ( available ) details.append( submit );
-		const marking = marked ? __( 'Stop suggesting for this litter', 'hw-video' ) : __( 'Mark for later only', 'hw-video' );
-		details.append( button( marking, () => share( marked ? 'unmark' : 'mark' ) ) );
-		box.append( details );
-
-		async function share( action ) {
-			const puppies = action === 'share' ? selected() : [];
-			if ( action === 'share' && ! puppies.length ) return;
-			details.querySelectorAll( 'button' ).forEach( control => { control.disabled = true; } );
+		async function save( action, puppies = [] ) {
+			if ( saving.has( row ) || ( action === 'share' && ! puppies.length ) ) return;
+			saving.add( row );
+			box.querySelectorAll( 'input, button' ).forEach( control => { control.disabled = true; } );
+			status.textContent = __( 'Saving…', 'hw-video' );
 			try {
 				const data = { puppies, key, fields: fields(), action };
 				const record = await write( () => api( '/' + id + '/share', 'POST', data ) );
 				row.dispatchEvent( new CustomEvent( 'hwv-shared', { detail: record } ) );
 				const messages = {
-					mark: __( 'Marked as a litter video.', 'hw-video' ),
+					mark: __( 'This video will be suggested for matching puppies.', 'hw-video' ),
 					unmark: __( 'Suggestions stopped. Existing links are unchanged.', 'hw-video' ),
 					share: __( 'Shared with the selected puppies.', 'hw-video' ),
 				};
 				status.textContent = messages[ action ];
 			} catch ( error ) {
-				status.textContent = error.message || __( 'Could not share this video.', 'hw-video' );
+				status.textContent = error.message || __( 'Could not save the litter video.', 'hw-video' );
+			} finally {
+				await refresh();
+				saving.delete( row );
+				render( row );
 			}
-			refresh();
 		}
 	}
 
