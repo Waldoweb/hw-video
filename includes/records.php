@@ -37,8 +37,11 @@ function hw_video_ids( $post_id ) {
 	return array_map(
 		'intval',
 		$wpdb->get_col( $wpdb->prepare(
-			"SELECT video_id FROM {$wpdb->prefix}hw_video_links WHERE post_id = %d ORDER BY position, video_id",
-			$post_id
+			"SELECT links.video_id FROM {$wpdb->prefix}hw_video_links AS links
+			 INNER JOIN {$wpdb->postmeta} AS provider ON provider.post_id = links.video_id
+			 WHERE links.post_id = %d AND provider.meta_key = '_hw_video_provider' AND provider.meta_value = %s
+			 ORDER BY links.position, links.video_id",
+			$post_id, hw_video_provider()
 		) )
 	);
 }
@@ -103,6 +106,7 @@ function hw_video_forget_links( $post_id, $post ) {
 	$table = $wpdb->prefix . 'hw_video_links';
 	$wpdb->delete( $table, array( 'post_id' => $post_id ) );
 	if ( 'hw_video' === $post->post_type ) {
+		wp_clear_scheduled_hook( 'hw_video_mux_check', array( (int) $post_id ) );
 		$wpdb->delete( $table, array( 'video_id' => $post_id ) );
 	}
 }

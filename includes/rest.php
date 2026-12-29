@@ -38,6 +38,10 @@ function hw_video_register_routes() {
 			) ),
 		),
 	);
+	if ( 'simulated' !== hw_video_provider() ) {
+		$routes['/(?P<video_id>[1-9]\d*)/upload'] = array( array( 'POST', 'hw_video_upload', array() ) );
+		$routes['/(?P<video_id>[1-9]\d*)/sync'] = array( array( 'POST', 'hw_video_sync', array() ) );
+	}
 	foreach ( $routes as $suffix => $actions ) {
 		$endpoints = array();
 		foreach ( $actions as list( $method, $callback, $args ) ) {
@@ -64,13 +68,29 @@ function hw_video_authorize( $request ) {
 	$id = (int) $params['video_id'];
 	$video = get_post( $id );
 	if ( ! $video || 'hw_video' !== $video->post_type || 'private' !== $video->post_status
-		|| 'simulated' !== get_post_meta( $id, '_hw_video_provider', true ) ) {
+		|| hw_video_provider() !== get_post_meta( $id, '_hw_video_provider', true ) ) {
 		return new WP_Error( 'hw_video_missing', __( 'Video unavailable.', 'hw-video' ), array( 'status' => 404 ) );
 	}
 	if ( 'DELETE' === $request->get_method() ) {
 		return true; // Only the link on this product can be removed.
 	}
+	if ( 'POST' === $request->get_method() ) {
+		$uses = hw_video_uses( $id );
+		if ( ! in_array( $product_id, $uses, true ) ) {
+			return false;
+		}
+		if ( str_ends_with( untrailingslashit( $request->get_route() ), '/upload' ) ) {
+			return count( $uses ) === 1 && (int) $video->post_author === get_current_user_id();
+		}
+		return true;
+	}
+	if ( 'PUT' === $request->get_method() && 'ready' !== hw_video_state( $id ) ) {
+		return false;
+	}
 	if ( 'PATCH' === $request->get_method() ) {
+		if ( 'expired' === hw_video_state( $id ) ) {
+			return false;
+		}
 		$uses = hw_video_uses( $id );
 		return in_array( $product_id, $uses, true ) && hw_video_can_rename( $uses );
 	}
@@ -86,13 +106,28 @@ function hw_video_can_rename( $uses ) {
 	return true;
 }
 
+function hw_video_state( $id ) {
+	if ( 'simulated' === hw_video_provider() ) {
+		return 'ready';
+	}
+	$state = get_post_meta( $id, '_hw_video_status', true ) ?: 'pending';
+	if ( 'mux-test' === hw_video_provider() && 'ready' === $state
+		&& time() >= (int) get_post_meta( $id, '_hw_video_expires', true ) ) {
+		return 'expired';
+	}
+	return $state;
+}
+
 function hw_video_summary( $id ) {
 	$uses = hw_video_uses( $id );
+	$state = hw_video_state( $id );
 	return array(
 		'id'        => (int) $id,
 		'title'     => get_post_field( 'post_title', $id, 'raw' ),
 		'uses'      => count( $uses ),
-		'canRename' => hw_video_can_rename( $uses ),
+		'canRename' => 'expired' !== $state && hw_video_can_rename( $uses ),
+		'state'     => $state,
+		'playback'  => 'ready' === $state ? get_post_meta( $id, '_hw_video_playback', true ) : '',
 	);
 }
 
@@ -106,7 +141,7 @@ function hw_video_library( $request ) {
 		'post_type'      => 'hw_video',
 		'post_status'    => 'private',
 		'meta_key'       => '_hw_video_provider',
-		'meta_value'     => 'simulated',
+		'meta_value'     => hw_video_provider(),
 		'post__not_in'   => hw_video_ids( $request->get_url_params()['product_id'] ),
 		's'              => sanitize_text_field( $request['search'] ),
 		'posts_per_page' => 10,
@@ -114,6 +149,12 @@ function hw_video_library( $request ) {
 		'orderby'        => 'ID',
 		'order'          => 'DESC',
 	);
+	if ( 'simulated' !== hw_video_provider() ) {
+		$args['meta_query'] = array( array( 'key' => '_hw_video_status', 'value' => 'ready' ) );
+	}
+	if ( 'mux-test' === hw_video_provider() ) {
+		$args['meta_query'][] = array( 'key' => '_hw_video_expires', 'value' => time(), 'type' => 'NUMERIC', 'compare' => '>' );
+	}
 	if ( ! current_user_can( 'edit_others_products' ) ) {
 		$args['author'] = get_current_user_id();
 	}
@@ -138,9 +179,9 @@ function hw_video_create( $request ) {
 		return $title;
 	}
 
-	// A retry after a lost response should reconnect the same simulated upload.
+	// A retry after a lost response should reconnect the same upload.
 	$product_id = (int) $request->get_url_params()['product_id'];
-	$slug = 'sim-' . get_current_user_id() . '-' . $product_id . '-' . $request['token'];
+	$slug = hw_video_provider() . '-' . get_current_user_id() . '-' . $product_id . '-' . $request['token'];
 	$existing = get_page_by_path( $slug, OBJECT, array( 'hw_video' ) );
 	$id = $existing ? $existing->ID : wp_insert_post(
 		wp_slash( array(
@@ -148,7 +189,7 @@ function hw_video_create( $request ) {
 			'post_status' => 'private',
 			'post_name'   => $slug,
 			'post_title'  => $title,
-			'meta_input'  => array( '_hw_video_provider' => 'simulated' ),
+			'meta_input'  => array( '_hw_video_provider' => hw_video_provider() ),
 		) ),
 		true
 	);
@@ -184,10 +225,38 @@ function hw_video_rename( $request ) {
 			array( 'status' => 409, 'video' => $current )
 		);
 	}
+	if ( 'simulated' !== hw_video_provider() && 'ready' === $current['state'] ) {
+		$synced = hw_video_mux_title( $id, $title );
+		if ( is_wp_error( $synced ) ) {
+			return $synced;
+		}
+	}
 	$result = wp_update_post( wp_slash( array( 'ID' => $id, 'post_title' => $title ) ), true );
 	return is_wp_error( $result ) ? $result : hw_video_summary( $id );
 }
 
 function hw_video_sort( $request ) {
 	return hw_video_reorder( $request->get_url_params()['product_id'], $request['ids'] );
+}
+
+function hw_video_sync( $request ) {
+	$id = (int) $request->get_url_params()['video_id'];
+	$result = hw_video_mux_check( $id );
+	return is_wp_error( $result ) ? $result : hw_video_summary( $id );
+}
+
+function hw_video_upload( $request ) {
+	$id = (int) $request->get_url_params()['video_id'];
+	if ( 'expired' === hw_video_state( $id ) ) {
+		return new WP_Error( 'hw_video_expired', __( 'This test video has expired.', 'hw-video' ), array( 'status' => 410 ) );
+	}
+	// A lost response could mean the previous transfer actually finished.
+	$state = hw_video_mux_check( $id );
+	if ( is_wp_error( $state ) ) {
+		return $state;
+	}
+	if ( in_array( $state, array( 'ready', 'processing' ), true ) ) {
+		return array( 'video' => hw_video_summary( $id ) );
+	}
+	return hw_video_mux_start( $id );
 }

@@ -6,6 +6,10 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'local' !== wp_get_environment_type() 
 	throw new RuntimeException( 'Use WP-CLI with a local test administrator.' );
 }
 
+if ( 'simulated' !== hw_video_provider() ) {
+	throw new RuntimeException( 'Run simulator tests without Mux credentials.' );
+}
+
 $admin = get_current_user_id();
 $created = array();
 

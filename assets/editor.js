@@ -5,6 +5,7 @@
 	if ( ! panel ) return;
 
 	const { __, sprintf } = wp.i18n;
+	const mux = panel.dataset.provider !== 'simulated';
 	const base = '/hw-video/v1/products/' + panel.dataset.product + '/videos';
 	const api = ( path = '', method = 'GET', data ) => wp.apiFetch( { path: base + path, method, data } );
 	const picker = panel.querySelector( '[type=file]' );
@@ -108,7 +109,7 @@
 		if ( file ) list.append( row );
 		else list.insertBefore( row, list.querySelector( 'li:not([data-id])' ) );
 
-		let url, timer;
+		let url, timer, cancelTransfer;
 		// Development sites often use HTTP, where randomUUID isn't available.
 		const token = file && Array.from( crypto.getRandomValues( new Uint8Array( 16 ) ),
 			byte => byte.toString( 16 ).padStart( 2, '0' ) ).join( '' );
@@ -123,7 +124,8 @@
 			clip.src = url + '#t=0.1';
 			preview.append( clip );
 			preview.title = file.name;
-			simulate();
+			if ( mux ) save();
+			else simulate();
 		} else {
 			fallback();
 			saved( video );
@@ -138,6 +140,9 @@
 					if ( lastSaved ) lastSaved.after( row );
 					else list.prepend( row );
 				}
+			}
+			if ( mux && ! cancelTransfer ) {
+				cancelTransfer = window.hwVideoMux( row, preview, record, file, api );
 			}
 			video = record;
 			row.dataset.id = video.id;
@@ -188,7 +193,7 @@
 				if ( title.value.trim() === value ) title.value = record.title;
 				if ( title.value === record.title ) {
 					row.classList.remove( 'is-dirty' );
-					message.textContent = __( 'Saved', 'hw-video' );
+					message.textContent = mux ? '' : __( 'Saved', 'hw-video' );
 				} else if ( document.activeElement !== title ) {
 					queueMicrotask( save );
 				}
@@ -219,10 +224,11 @@
 			title.disabled = true;
 			try {
 				if ( video.id ) await write( () => api( '/' + video.id, 'DELETE' ) );
+				if ( cancelTransfer ) cancelTransfer();
 				if ( url ) URL.revokeObjectURL( url );
 				row.remove();
 				updateControls();
-				status.textContent = video.id ? __( 'Removed from this product. Still in the library.', 'hw-video' ) : __( 'Simulation canceled.', 'hw-video' );
+				status.textContent = __( 'Removed from this product.', 'hw-video' );
 				if ( ! library.hidden ) findVideos();
 			} catch ( error ) {
 				message.textContent = errorMessage( error );
@@ -241,7 +247,7 @@
 				continue;
 			}
 			const number = list.childElementCount + 1;
-			const suggested = name ? name + ( number > 1 ? ' ' + number : '' ) : file.name.replace( /\.[^.]+$/, '' );
+			const suggested = name ? name + ( number > 1 ? ' ' + number : '' ) : sprintf( __( 'Video %d', 'hw-video' ), number );
 			addRow( { title: suggested.slice( 0, 200 ) }, file );
 		}
 		picker.value = '';
@@ -324,7 +330,7 @@
 	}
 	// WordPress also uses a normal form submission when publishing a product.
 	window.addEventListener( 'beforeunload', event => {
-		if ( busy || list.querySelector( '.is-dirty, li:not([data-id])' ) ) {
+		if ( busy || list.querySelector( '.is-uploading, .is-dirty, li:not([data-id])' ) ) {
 			event.preventDefault();
 			event.returnValue = true;
 		}

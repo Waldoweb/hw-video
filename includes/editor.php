@@ -33,11 +33,25 @@ function hw_video_panel_position( $order ) {
 function hw_video_panel( $post ) {
 	$url = plugin_dir_url( HW_VIDEO_FILE ) . 'assets/';
 	wp_enqueue_style( 'hw-video', $url . 'editor.css', array( 'dashicons' ), HW_VIDEO_VERSION );
-	wp_enqueue_script( 'hw-video', $url . 'editor.js', array( 'wp-api-fetch', 'wp-i18n' ), HW_VIDEO_VERSION, true );
+	$provider = hw_video_provider();
+	$dependencies = array( 'wp-api-fetch', 'wp-i18n' );
+	if ( 'simulated' !== $provider ) {
+		wp_enqueue_script( 'hw-video-upchunk', plugin_dir_url( HW_VIDEO_FILE ) . 'vendor/upchunk/upchunk.js', array(), '3.5.0', true );
+		wp_enqueue_script( 'hw-video-mux', $url . 'mux.js', array( 'hw-video-upchunk', 'wp-i18n' ), HW_VIDEO_VERSION, true );
+		wp_set_script_translations( 'hw-video-mux', 'hw-video' );
+		$dependencies[] = 'hw-video-mux';
+	}
+	wp_enqueue_script( 'hw-video', $url . 'editor.js', $dependencies, HW_VIDEO_VERSION, true );
 	wp_set_script_translations( 'hw-video', 'hw-video' );
 	?>
-	<div class="hwv" data-product="<?php echo esc_attr( $post->ID ); ?>">
+	<div class="hwv" data-provider="<?php echo esc_attr( $provider ); ?>" data-product="<?php echo esc_attr( $post->ID ); ?>">
+		<?php if ( 'simulated' === $provider ) : ?>
 		<p class="hwv-note"><?php esc_html_e( 'Upload simulation. Titles and links save automatically. Files stay on this device.', 'hw-video' ); ?></p>
+		<?php elseif ( 'mux-test' === $provider ) : ?>
+		<p class="hwv-note"><?php esc_html_e( 'Mux test mode. Public, watermarked clips last up to 10 seconds and expire after 24 hours.', 'hw-video' ); ?></p>
+		<?php else : ?>
+		<p class="hwv-note"><?php esc_html_e( 'Uploads go directly to Mux. Anyone with the playback link can watch.', 'hw-video' ); ?></p>
+		<?php endif; ?>
 		<input type="file" accept="video/*" multiple hidden>
 		<button class="hwv-drop" type="button">
 			<span class="dashicons dashicons-upload" aria-hidden="true"></span>
