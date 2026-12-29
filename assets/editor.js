@@ -110,6 +110,7 @@
 		title.maxLength = 200;
 		title.value = video.title;
 		title.setAttribute( 'aria-label', __( 'Video title', 'hw-video' ) );
+		const singleUse = element( 'small', 'hwv-usage hwv-single-use' );
 		const usage = element( 'small', 'hwv-usage' );
 		const message = element( 'div', 'hwv-message' );
 		message.setAttribute( 'role', 'status' );
@@ -121,7 +122,7 @@
 		controls.append( up, down, remove );
 		const info = element( 'div', 'hwv-info' );
 		info.append( title, controls );
-		row.append( preview, info, usage, message, element( 'div', 'hwv-sharing' ) );
+		row.append( preview, info, singleUse, usage, message, element( 'div', 'hwv-sharing' ) );
 		row.addEventListener( 'hwv-shared', event => {
 			// A litter toggle may rename the clip. Preserve edits typed during the request.
 			if ( autoNumber || ! row.classList.contains( 'is-dirty' ) ) {
@@ -182,11 +183,12 @@
 			title.readOnly = ! video.canRename;
 			if ( video.state === 'ready' ) row.dataset.ready = 'true';
 			litter.render( row );
-			usage.textContent = video.products > 1
-				? sprintf( __( 'Shared by %d puppies.', 'hw-video' ), video.products )
-				: __( 'Used on this product.', 'hw-video' );
-			if ( video.uses > 1 ) usage.textContent += ' ' + __( 'Renaming changes all uses.', 'hw-video' );
-			if ( title.readOnly ) usage.textContent += ' ' + __( 'Title is read-only.', 'hw-video' );
+			singleUse.textContent = video.products === 1 ? __( 'Used on this product.', 'hw-video' ) : '';
+			const notices = [];
+			if ( video.products > 1 ) notices.push( sprintf( __( 'Shared by %d puppies.', 'hw-video' ), video.products ) );
+			if ( video.uses > 1 ) notices.push( __( 'Renaming changes all uses.', 'hw-video' ) );
+			if ( title.readOnly ) notices.push( __( 'Title is read-only.', 'hw-video' ) );
+			usage.textContent = notices.join( ' ' );
 			message.replaceChildren();
 			updateControls();
 		}

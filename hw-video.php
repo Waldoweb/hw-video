@@ -3,7 +3,7 @@
  * Plugin Name:       HW Video
  * Plugin URI:        https://github.com/Waldoweb/hw-video
  * Description:       Upload and share Mux videos in WooCommerce and display them on product pages.
- * Version:           0.4.6
+ * Version:           0.4.7
  * Author:            Hostetler Web
  * Author URI:        https://hostetlerweb.com
  * Update URI:        https://github.com/Waldoweb/hw-video
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'HW_VIDEO_VERSION', '0.4.6' );
+define( 'HW_VIDEO_VERSION', '0.4.7' );
 define( 'HW_VIDEO_FILE', __FILE__ );
 
 require_once __DIR__ . '/includes/records.php';
