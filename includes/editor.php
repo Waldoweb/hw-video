@@ -34,7 +34,10 @@ function hw_video_panel( $post ) {
 	$url = plugin_dir_url( HW_VIDEO_FILE ) . 'assets/';
 	wp_enqueue_style( 'hw-video', $url . 'editor.css', array( 'dashicons' ), HW_VIDEO_VERSION );
 	$provider = hw_video_provider();
-	$dependencies = array( 'wp-api-fetch', 'wp-i18n' );
+	$settings = hw_video_settings();
+	wp_enqueue_script( 'hw-video-litter', $url . 'litter.js', array( 'jquery', 'wp-i18n' ), HW_VIDEO_VERSION, true );
+	wp_set_script_translations( 'hw-video-litter', 'hw-video' );
+	$dependencies = array( 'wp-api-fetch', 'wp-i18n', 'hw-video-litter' );
 	if ( 'simulated' !== $provider ) {
 		wp_enqueue_script( 'hw-video-upchunk', plugin_dir_url( HW_VIDEO_FILE ) . 'vendor/upchunk/upchunk.js', array(), '3.5.0', true );
 		wp_enqueue_script( 'hw-video-mux', $url . 'mux.js', array( 'hw-video-upchunk', 'wp-i18n' ), HW_VIDEO_VERSION, true );
@@ -44,7 +47,8 @@ function hw_video_panel( $post ) {
 	wp_enqueue_script( 'hw-video', $url . 'editor.js', $dependencies, HW_VIDEO_VERSION, true );
 	wp_set_script_translations( 'hw-video', 'hw-video' );
 	?>
-	<div class="hwv" data-provider="<?php echo esc_attr( $provider ); ?>" data-product="<?php echo esc_attr( $post->ID ); ?>">
+	<div class="hwv" data-mother="<?php echo esc_attr( $settings[ 'mother' ] ); ?>" data-birthday="<?php echo esc_attr( $settings[ 'birthday' ] ); ?>"
+		data-provider="<?php echo esc_attr( $provider ); ?>" data-product="<?php echo esc_attr( $post->ID ); ?>">
 		<?php if ( 'simulated' === $provider ) : ?>
 		<p class="hwv-note"><?php esc_html_e( 'Upload simulation. Titles and links save automatically. Files stay on this device.', 'hw-video' ); ?></p>
 		<?php elseif ( 'mux-test' === $provider ) : ?>
@@ -63,6 +67,7 @@ function hw_video_panel( $post ) {
 			<input type="search" class="widefat" maxlength="200" aria-label="<?php esc_attr_e( 'Search videos', 'hw-video' ); ?>" placeholder="<?php esc_attr_e( 'Search by title', 'hw-video' ); ?>">
 			<div class="hwv-results" aria-live="polite"></div>
 		</div>
+		<div class="hwv-results hwv-suggestions" aria-live="polite"></div>
 		<div class="hwv-status" role="status"></div>
 		<ol class="hwv-list"></ol>
 	</div>

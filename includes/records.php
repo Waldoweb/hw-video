@@ -63,6 +63,26 @@ function hw_video_write_error() {
 
 // Reattaching a video must not change its position.
 function hw_video_attach( $post_id, $video_id ) {
+	$provider = get_post_meta( $video_id, '_hw_video_provider', true );
+	if ( ! $provider || 'hw_video' !== get_post_type( $video_id ) ) {
+		return new WP_Error( 'hw_video_missing', __( 'Video unavailable.', 'hw-video' ), array( 'status' => 404 ) );
+	}
+	if ( 'mux' !== $provider ) {
+		return hw_video_insert_link( $post_id, $video_id );
+	}
+	return hw_video_with_lock( $video_id, static function () use ( $post_id, $video_id ) {
+		if ( 'private' !== get_post_status( $video_id ) || 'deleted' === get_post_meta( $video_id, '_hw_video_status', true ) ) {
+			return new WP_Error( 'hw_video_gone', __( 'Video unavailable.', 'hw-video' ), array( 'status' => 409 ) );
+		}
+		$result = hw_video_insert_link( $post_id, $video_id );
+		if ( ! is_wp_error( $result ) ) {
+			hw_video_cancel_cleanup( $video_id );
+		}
+		return $result;
+	} );
+}
+
+function hw_video_insert_link( $post_id, $video_id ) {
 	global $wpdb;
 	$table = $wpdb->prefix . 'hw_video_links';
 	$result = $wpdb->query( $wpdb->prepare(
@@ -107,12 +127,22 @@ function hw_video_reorder( $post_id, array $ids ) {
 	return false === $result ? hw_video_write_error() : true;
 }
 
-// deleted_post only runs on permanent deletion. Keep library records, even at zero uses.
+// Only consider the links removed by this permanent deletion. Never sweep the library.
 function hw_video_forget_links( $post_id, $post ) {
 	global $wpdb;
 	$table = $wpdb->prefix . 'hw_video_links';
-	$wpdb->delete( $table, array( 'post_id' => $post_id ) );
+	if ( hw_video_cleanup_policy() && 'auto-draft' !== $post->post_status ) {
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT video_id FROM $table WHERE post_id = %d", $post_id ) );
+		foreach ( $ids as $id ) {
+			if ( 1 === $wpdb->delete( $table, array( 'post_id' => $post_id, 'video_id' => $id ) ) ) {
+				hw_video_queue_cleanup( (int) $id );
+			}
+		}
+	} else {
+		$wpdb->delete( $table, array( 'post_id' => $post_id ) );
+	}
 	if ( 'hw_video' === $post->post_type ) {
+		hw_video_cancel_cleanup( $post_id );
 		wp_clear_scheduled_hook( 'hw_video_mux_check', array( (int) $post_id ) );
 		$wpdb->delete( $table, array( 'video_id' => $post_id ) );
 	}

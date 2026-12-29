@@ -28,6 +28,7 @@ window.hwVideoMux = function ( row, preview, video, file, api ) {
 		file = null;
 		upload = null;
 		status.textContent = __( 'Ready', 'hw-video' );
+		row.dispatchEvent( new Event( 'hwv-ready' ) );
 		const id = encodeURIComponent( playback );
 		const image = document.createElement( 'img' );
 		image.alt = __( 'Preview video', 'hw-video' );

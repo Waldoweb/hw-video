@@ -17,6 +17,7 @@
 	const results = library.querySelector( '.hwv-results' );
 	const status = panel.querySelector( '.hwv-status' );
 	const list = panel.querySelector( 'ol' );
+	const litter = window.hwVideoLitter( panel, api, write, element, button, libraryLink );
 
 	function element( tag, className, text = '' ) {
 		const el = document.createElement( tag );
@@ -120,7 +121,12 @@
 		controls.append( up, down, remove );
 		const info = element( 'div', 'hwv-info' );
 		info.append( title, controls );
-		row.append( preview, info, usage, message );
+		row.append( preview, info, usage, message, element( 'div', 'hwv-sharing' ) );
+		row.addEventListener( 'hwv-shared', event => saved( event.detail ) );
+		row.addEventListener( 'hwv-ready', () => {
+			row.dataset.ready = 'true';
+			litter.render( row );
+		} );
 		if ( file ) list.append( row );
 		else list.insertBefore( row, list.querySelector( 'li:not([data-id])' ) );
 
@@ -165,9 +171,12 @@
 			video = record;
 			row.dataset.id = video.id;
 			title.readOnly = ! video.canRename;
-			usage.textContent = video.uses > 1
-				? sprintf( __( 'Shared across %d posts. Renaming changes all uses.', 'hw-video' ), video.uses )
-				: '';
+			if ( video.state === 'ready' ) row.dataset.ready = 'true';
+			litter.render( row );
+			usage.textContent = video.products > 1
+				? sprintf( __( 'Shared by %d puppies.', 'hw-video' ), video.products )
+				: __( 'Used on this product.', 'hw-video' );
+			if ( video.uses > 1 ) usage.textContent += ' ' + __( 'Renaming changes all uses.', 'hw-video' );
 			if ( title.readOnly ) usage.textContent += ' ' + __( 'Title is read-only.', 'hw-video' );
 			message.replaceChildren();
 			updateControls();
@@ -267,6 +276,7 @@
 				if ( cancelTransfer ) cancelTransfer();
 				if ( url ) URL.revokeObjectURL( url );
 				row.remove();
+				litter.refresh();
 				updateControls();
 				status.textContent = __( 'Removed from this product.', 'hw-video' );
 				if ( ! library.hidden ) findVideos();
@@ -305,6 +315,29 @@
 		if ( ! drop.disabled ) select( event.dataTransfer.files );
 	};
 
+	function libraryLink( video ) {
+		const link = button( video.title, async () => {
+			link.disabled = true;
+			try {
+				const record = await write( () => api( '/' + video.id, 'PUT' ) );
+				if ( ! list.querySelector( '[data-id="' + record.id + '"]' ) ) addRow( record );
+				status.textContent = __( 'Added to this product.', 'hw-video' );
+				litter.refresh();
+				if ( ! library.hidden ) findVideos();
+			} catch ( error ) {
+				status.textContent = errorMessage( error );
+				link.disabled = false;
+			}
+		} );
+		const count = wp.i18n._n( '%d use', '%d uses', video.uses, 'hw-video' );
+		link.append( element( 'small', '', sprintf( count, video.uses ) ) );
+		if ( video.cleanup ) {
+			link.classList.add( 'hwv-queued' );
+			link.append( element( 'span', '', sprintf( __( 'Cleanup scheduled for %s. Adding this clip cancels cleanup.', 'hw-video' ), video.cleanup ) ) );
+		}
+		return link;
+	}
+
 	let query = 0;
 	async function findVideos( page = 1 ) {
 		const current = ++query;
@@ -314,21 +347,7 @@
 			if ( current !== query ) return;
 			results.textContent = data.videos.length ? '' : __( 'No matching videos.', 'hw-video' );
 			for ( const video of data.videos ) {
-				const link = button( video.title, async () => {
-					link.disabled = true;
-					try {
-						const record = await write( () => api( '/' + video.id, 'PUT' ) );
-						if ( ! list.querySelector( '[data-id="' + record.id + '"]' ) ) addRow( record );
-						status.textContent = __( 'Added to this product.', 'hw-video' );
-						findVideos();
-					} catch ( error ) {
-						status.textContent = errorMessage( error );
-						link.disabled = false;
-					}
-				} );
-				const count = wp.i18n._n( '%d use', '%d uses', video.uses, 'hw-video' );
-				link.append( element( 'small', '', sprintf( count, video.uses ) ) );
-				results.append( link );
+				results.append( libraryLink( video ) );
 			}
 			if ( page > 1 ) results.append( button( __( 'Previous', 'hw-video' ), () => findVideos( page - 1 ) ) );
 			if ( data.more ) results.append( button( __( 'Next', 'hw-video' ), () => findVideos( page + 1 ) ) );
@@ -362,6 +381,7 @@
 			const videos = await api();
 			list.replaceChildren();
 			videos.forEach( video => addRow( video ) );
+			litter.refresh();
 			if ( initialName !== productTitle?.value ) refreshTitles();
 			status.replaceChildren();
 			drop.disabled = toggle.disabled = false;

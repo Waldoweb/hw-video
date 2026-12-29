@@ -42,6 +42,9 @@ function hw_video_mux_request( $method, $path, $body = null ) {
 	}
 	$response = wp_remote_request( 'https://api.mux.com/video/v1/' . $path, $args );
 	$code = wp_remote_retrieve_response_code( $response );
+	if ( 'DELETE' === $method ) {
+		return 204 === $code ? true : hw_video_mux_error( $code );
+	}
 	$json = json_decode( wp_remote_retrieve_body( $response ), true );
 	if ( $code < 200 || $code >= 300 || ! isset( $json['data']['id'] ) ) {
 		// Never forward upstream bodies, headers or transport errors to editors.
@@ -78,6 +81,7 @@ function hw_video_mux_start( $id ) {
 	}
 	// Save the identifiers only. Signed upload URLs are short-lived bearer credentials.
 	update_post_meta( $id, '_hw_video_upload', $upload['id'] );
+	update_post_meta( $id, '_hw_video_origin', home_url() );
 	delete_post_meta( $id, '_hw_video_asset' );
 	delete_post_meta( $id, '_hw_video_playback' );
 	update_post_meta( $id, '_hw_video_status', 'waiting' );

@@ -10,7 +10,29 @@ function hw_video_register_routes() {
 	$base = '/products/(?P<product_id>[1-9]\d*)/videos';
 	$title = array( 'type' => 'string', 'required' => true, 'maxLength' => 200 );
 	$auto_number = array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 );
+	$fields = array(
+		'type' => 'object',
+		'properties' => array(
+			'mother'   => array( 'type' => 'string', 'maxLength' => 200 ),
+			'birthday' => array( 'type' => 'string', 'maxLength' => 10 ),
+		),
+		'additionalProperties' => false,
+	);
 	$routes = array(
+		'/litter' => array(
+			array( 'POST', 'hw_video_litter', array( 'fields' => $fields ) ),
+		),
+		'/(?P<video_id>[1-9]\d*)/share' => array(
+			array( 'POST', 'hw_video_share', array(
+				'fields'   => $fields,
+				'key'      => array( 'type' => 'string', 'required' => true ),
+				'action'   => array( 'type' => 'string', 'enum' => array( 'share', 'mark', 'unmark' ), 'default' => 'share' ),
+				'puppies'  => array(
+					'type' => 'array', 'required' => true, 'uniqueItems' => true,
+					'items' => array( 'type' => 'integer', 'minimum' => 1 ),
+				),
+			) ),
+		),
 		'' => array(
 			array( 'GET', 'hw_video_list', array() ),
 			array( 'POST', 'hw_video_create', array(
@@ -82,6 +104,9 @@ function hw_video_authorize( $request ) {
 		if ( ! in_array( $product_id, $uses, true ) ) {
 			return false;
 		}
+		if ( str_ends_with( untrailingslashit( $request->get_route() ), '/share' ) ) {
+			return (int) $video->post_author === get_current_user_id() || current_user_can( 'edit_others_products' );
+		}
 		if ( str_ends_with( untrailingslashit( $request->get_route() ), '/upload' ) ) {
 			return count( $uses ) === 1 && (int) $video->post_author === get_current_user_id();
 		}
@@ -113,12 +138,18 @@ function hw_video_summary( $id ) {
 	$uses = hw_video_uses( $id );
 	$state = hw_video_state( $id );
 	$auto = get_post_meta( $id, '_hw_video_auto_title', true );
+	$cleanup = get_post_meta( $id, '_hw_video_cleanup', true );
 	$automatic = isset( $auto['product'], $auto['number'] ) && array( $auto['product'] ) === $uses;
 	return array(
+		'cleanup'    => ! empty( $cleanup['policy'] ) && $cleanup['policy'] === hw_video_cleanup_policy()
+			? wp_date( 'Y-m-d H:i', $cleanup['due'] ) : '',
 		'autoNumber' => $automatic ? $auto['number'] : 0,
 		'id'         => (int) $id,
 		'title'      => get_post_field( 'post_title', $id, 'raw' ),
 		'uses'       => count( $uses ),
+		'products'   => count( array_filter( $uses, static function ( $post_id ) {
+			return 'product' === get_post_type( $post_id );
+		} ) ),
 		'canRename'  => 'expired' !== $state && hw_video_can_rename( $uses ),
 		'state'      => $state,
 		'playback'   => 'ready' === $state ? get_post_meta( $id, '_hw_video_playback', true ) : '',

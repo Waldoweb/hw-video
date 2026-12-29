@@ -23,6 +23,24 @@ Open a product with permission to edit it and upload files. The **Videos** panel
 - UpChunk retries interrupted chunks. **Retry** can restart an interrupted transfer while the tab still holds the file. After closing the tab, check the status, then remove an incomplete entry and reselect the file if needed.
 - Choose **Use existing video** on a second product to share a ready clip. Ordering is independent per product. Renaming affects every use and requires edit access to each linked post. **Remove** detaches only from the current product.
 
+## Litter videos
+
+In **WooCommerce → HW Video**, administrators can change the product meta keys used for mother and birthday. The defaults are `mother` and `birthday`. Use the ACF field name, not the label or field key. Ordinary saved product meta works without ACF. The classic editor also reads unsaved top-level ACF fields.
+
+- Mother can be a single post ID, a single-item relationship or an exact text value. Prefer an ID when two mothers might share a name. Dates must be valid `YYYYMMDD` (ACF date picker storage) or `YYYY-MM-DD`. Missing or ambiguous values disable matching.
+- On a ready clip, open **Share with litter**. Only editable, non-trashed puppies with the same mother and birthday appear. Check the intended puppies and choose **Share with selected**. The clip appends to each puppy's existing videos. Each product keeps its own order. Previously linked puppies are checked and disabled.
+- Sharing also marks the clip for future matches. Choose **Mark for later only** to suggest a clip before the other puppies exist. Marking stops automatic title changes. Give the clip a litter-wide title. Marking and sharing take effect immediately, even on a draft.
+- **Videos from this litter** offers marked clips to new puppies. Click a title to add it. Suggestions never attach themselves. **Stop suggesting for this litter** leaves existing links in place. If the mother or birthday was wrong, stop suggestions for the old litter before marking the corrected one.
+- **Use existing video** remains available for manual reuse regardless of litter fields.
+
+## Optional automatic cleanup
+
+Cleanup starts **off**. In permanent Mux mode, an administrator can turn it on in **WooCommerce → HW Video**. Enable it only for assets used exclusively through HW Video on this site. The plugin cannot detect a manually copied playback link, an external embed or another site's use of the same Mux account.
+
+- Permanently deleting the last linked post starts a 24-hour grace period for a ready permanent asset uploaded by this site with version 0.4.0 or later. WP-Cron runs the job on or after its due time. Reusing the video cancels the job. Turning cleanup off invalidates outstanding jobs.
+- Trash retains links. Removing a clip from the editor, discarding an auto-draft or enabling cleanup never initiates a library sweep. Keep library-only clips, incomplete or failed uploads, simulations, test assets and records without a verified site of origin for manual review. Mux handles test asset expiration separately.
+- Before a [permanent Mux deletion](https://www.mux.com/docs/api-reference/video/assets/delete-asset), the job checks the site, current cleanup policy, all post types and Trash, duplicate asset or playback records, and the originating [Mux direct upload](https://www.mux.com/docs/api-reference/video/direct-uploads/get-direct-upload). A per-video database lock prevents attachment during deletion. A failed check preserves the asset. The local record is removed only after Mux confirms deletion. Requests that fail are retried up to three times at hourly intervals.
+
 ## Storefront and Oxygen
 
 On a single product page HW Video uses the WooCommerce `woocommerce_after_single_product_summary` hook. With one playable clip it shows the player and title. With several, the first clip in product order loads and labeled thumbnails select the others. The gallery is hidden for empty products, simulations, failed or unfinished uploads and expired test clips. Playback uses the stored public playback ID. There are no Mux management API requests on storefront visits.
@@ -37,23 +55,31 @@ The gallery fits its container up to 880px wide. Override `figure.hw-video-galle
 
 ## Implementation
 
-The authenticated WordPress REST API lives under `hw-video/v1/products/{id}/videos`. WordPress requests a short-lived [direct upload URL](https://www.mux.com/docs/api-reference/video/direct-uploads/create-direct-upload) using the configured admin origin. Bundled [UpChunk 3.5.0](https://github.com/muxinc/upchunk) sends the file from the browser to Mux. Only upload, asset and playback identifiers are retained for Mux operations. Background checks retry for up to six hours. Reopening a product also checks unfinished transfers. No webhook is required.
+The authenticated WordPress REST API lives under `hw-video/v1/products/{id}/videos`. WordPress requests a short-lived [direct upload URL](https://www.mux.com/docs/api-reference/video/direct-uploads/create-direct-upload) using the configured admin origin. Bundled [UpChunk 3.5.0](https://github.com/muxinc/upchunk) sends the file from the browser to Mux. WordPress keeps the upload, asset and playback identifiers and the site of origin. Background checks retry for up to six hours. Reopening a product also checks unfinished transfers. No webhook is required.
 
-Private `hw_video` posts hold titles. The site-prefixed `hw_video_links` table stores each post/video pair and its position. Trash preserves links. Permanent post deletion removes its links. HW Video never deletes remote assets. Local and development environments skip the in-house updater.
+Private `hw_video` posts hold titles. The site-prefixed `hw_video_links` table stores each post/video pair and its position. Trash preserves links. Permanent post deletion removes its links. Local and development environments skip the in-house updater.
 
 ## Checks
 
-Run on a disposable local installation with WooCommerce and HW Video active. Leave credential constants unset. Set `TEST_ADMIN` to a local test administrator's login. The second test intercepts Mux requests using fixtures. Neither script uploads a file.
+Run on a disposable local installation with WooCommerce and HW Video active. Leave credential constants unset. Set `TEST_ADMIN` to a local test administrator's login. Set `WP_HTTP_BLOCK_EXTERNAL` to true on the disposable install for the cleanup test. The Mux tests require dummy tokens and intercept API requests. No test contacts a real Mux account.
 
 ```sh
 MUX_TOKEN_ID= MUX_TOKEN_SECRET= wp eval-file wp-content/plugins/hw-video/tests/integration.php --user="$TEST_ADMIN"
 MUX_TOKEN_ID=fixture-id MUX_TOKEN_SECRET=fixture-secret wp eval-file wp-content/plugins/hw-video/tests/mux.php --user="$TEST_ADMIN"
+MUX_TOKEN_ID= MUX_TOKEN_SECRET= wp eval-file wp-content/plugins/hw-video/tests/litter.php --user="$TEST_ADMIN"
+MUX_TOKEN_ID=fixture-id MUX_TOKEN_SECRET=fixture-secret wp eval-file wp-content/plugins/hw-video/tests/cleanup.php --user="$TEST_ADMIN"
+node --check wp-content/plugins/hw-video/assets/litter.js
+node --check wp-content/plugins/hw-video/assets/settings.js
 node --check wp-content/plugins/hw-video/assets/editor.js
 node --check wp-content/plugins/hw-video/assets/mux.js
 node --check wp-content/plugins/hw-video/assets/player.js
 ```
 
 ## Changelog
+
+### 0.4.0 — 2026-12-29
+
+Added explicit litter sharing, suggestions for later puppies, configurable matching fields and optional automatic cleanup after permanent deletion.
 
 ### 0.3.0 — 2026-12-29
 
