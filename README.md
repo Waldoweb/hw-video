@@ -98,6 +98,10 @@ node --check wp-content/plugins/hw-video/assets/player.js
 
 ## Changelog
 
+### 0.4.10 — 2026-12-29
+
+Removed the dark line below the main player and prevented theme image styles from creating dark corners on video thumbnails.
+
 ### 0.4.9 — 2026-12-29
 
 Added **Sync with Mux** to check playback manually, hide unavailable videos across products and restore clips when their public links work again.
