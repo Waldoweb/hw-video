@@ -67,11 +67,13 @@ function hw_video_settings_page() {
 	$settings = hw_video_settings();
 	$provider = hw_video_provider();
 	$connected = in_array( $provider, array( 'mux', 'mux-test' ), true );
+	wp_enqueue_style( 'hw-video-settings', plugin_dir_url( HW_VIDEO_FILE ) . 'assets/settings.css', array(), HW_VIDEO_VERSION );
 	wp_enqueue_script( 'hw-video-settings', plugin_dir_url( HW_VIDEO_FILE ) . 'assets/settings.js', array( 'wp-api-fetch', 'wp-i18n' ), HW_VIDEO_VERSION, true );
 	wp_set_script_translations( 'hw-video-settings', 'hw-video' );
 	?>
 	<div class="wrap">
 		<h1>HW Video</h1>
+		<?php require __DIR__ . '/connection-form.php'; ?>
 		<form id="hw-video-settings">
 			<h2><?php esc_html_e( 'Mux uploads', 'hw-video' ); ?></h2>
 			<label><input type="checkbox" name="testMode" aria-describedby="hw-video-mode-description" <?php checked( 'mux' !== $provider ); ?> <?php disabled( ! $connected || defined( 'HW_VIDEO_MUX_TEST' ) ); ?>>
@@ -81,9 +83,8 @@ function hw_video_settings_page() {
 				<?php esc_html_e( 'Test videos are watermarked, limited to 10 seconds and expire after 24 hours. Turn off test mode for permanent uploads that may incur Mux charges.', 'hw-video' ); ?>
 				<?php esc_html_e( 'Both modes use public playback links. Switching modes changes which videos appear in the editor and on product pages. It does not convert existing videos.', 'hw-video' ); ?>
 			</p>
-			<?php if ( ! $connected ) : ?>
-				<p><?php esc_html_e( 'Configure Mux credentials on the server to enable this setting.', 'hw-video' ); ?></p>
-			<?php elseif ( defined( 'HW_VIDEO_MUX_TEST' ) ) : ?>
+			<p id="hw-video-connect-note" <?php echo $connected ? 'hidden' : ''; ?>><?php esc_html_e( 'Connect Mux above to enable this setting.', 'hw-video' ); ?></p>
+			<?php if ( defined( 'HW_VIDEO_MUX_TEST' ) ) : ?>
 				<p><?php esc_html_e( 'The server setting HW_VIDEO_MUX_TEST controls test mode on this site.', 'hw-video' ); ?></p>
 			<?php endif; ?>
 			<h2><?php esc_html_e( 'Litter matching', 'hw-video' ); ?></h2>

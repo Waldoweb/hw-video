@@ -3,7 +3,7 @@
  * Plugin Name:       HW Video
  * Plugin URI:        https://github.com/Waldoweb/hw-video
  * Description:       Upload and share Mux videos in WooCommerce and display them on product pages.
- * Version:           0.4.2
+ * Version:           0.4.3
  * Author:            Hostetler Web
  * Author URI:        https://hostetlerweb.com
  * Update URI:        https://github.com/Waldoweb/hw-video
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'HW_VIDEO_VERSION', '0.4.2' );
+define( 'HW_VIDEO_VERSION', '0.4.3' );
 define( 'HW_VIDEO_FILE', __FILE__ );
 
 require_once __DIR__ . '/includes/records.php';
@@ -24,6 +24,7 @@ register_activation_hook( __FILE__, 'hw_video_install' );
 add_action( 'init', 'hw_video_register_records' );
 add_action( 'deleted_post', 'hw_video_forget_links', 10, 2 );
 
+require_once __DIR__ . '/includes/connection.php';
 require_once __DIR__ . '/includes/mux.php';
 require_once __DIR__ . '/includes/settings.php';
 require_once __DIR__ . '/includes/cleanup.php';
@@ -39,6 +40,7 @@ add_filter(
 	}
 );
 add_action( 'rest_api_init', 'hw_video_settings_route' );
+add_action( 'rest_api_init', 'hw_video_connection_route' );
 add_action( 'hw_video_cleanup', 'hw_video_run_cleanup', 10, 2 );
 add_action( 'hw_video_mux_check', 'hw_video_mux_check' );
 

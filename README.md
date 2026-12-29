@@ -7,13 +7,21 @@ Upload video directly from the classic WooCommerce product editor to Mux, edit t
 Install this directory as the `hw-video` plugin on WordPress 6.5+ with PHP 7.4+ and a compatible WooCommerce version. Activate WooCommerce and HW Video.
 
 1. In [Mux Access Tokens](https://dashboard.mux.com/settings/access-tokens), create a token for the intended environment. Enable Mux Video Read and Write only.
-2. Set `MUX_TOKEN_ID` and `MUX_TOKEN_SECRET` in the PHP server environment. Alternatively define `HW_VIDEO_MUX_TOKEN_ID` and `HW_VIDEO_MUX_TOKEN_SECRET` in the site's private WordPress configuration before loading WordPress. Constants override environment variables. Keep both values outside the plugin, browser and repository.
+2. Open **WooCommerce → HW Video → Mux Connection**. Choose **Connect Mux**, enter the Access Token ID and Token Secret, click **Test Credentials**, verify the environment and select **Save Credentials**. The page checks the active token with [Mux](https://www.mux.com/docs/api-reference/system/utilities/get-whoami) when opened. **Test Connection** repeats the check without creating an upload.
 3. Confirm the Videos panel says **Mux test mode**. A test upload creates a real, public, watermarked Mux asset. Mux limits it to 10 seconds and deletes it after 24 hours. Expired entries can be detached and are excluded from library searches.
 4. For permanent, potentially billable uploads, open **WooCommerce → HW Video**, uncheck **Test mode** and click **Save Changes**. Reopen any product editors that were already open. Only use this with the intended Mux environment. Playback is public to anyone with the link, even for draft products. Only upload public material and keep personal information out of titles.
 
 Test mode defaults to on. Switching modes changes the active library and the clips shown on product pages. It does not convert or delete clips. Returning to test mode disables automatic cleanup. Permanent uploads must be enabled again if the site URL changes. A server-defined `HW_VIDEO_MUX_TEST` overrides the checkbox and locks it to the configured mode. Remove that constant to manage the mode from WordPress.
 
 Without credentials the simulator is available only in WordPress environments marked `local` or `development`. Incomplete credentials disable the panel. The simulator, test assets and permanent assets have separate library views. Keep a site's Mux environment consistent when rotating tokens.
+
+### Replacing credentials
+
+Administrators can select **Replace Credentials** and test the new token before saving. For a rotation, create the new token in the same Mux environment, verify the saved connection and then revoke the old token in Mux. Changing environments requires confirmation when the site has existing Mux video records. Existing public playback links can continue to work, but the new environment cannot manage the old assets. Switching environments does not migrate videos or change test mode.
+
+WordPress saves the replacement pair encrypted with PHP Sodium using the site's authentication keys, home URL and blog ID. Saving requires HTTPS. The saved secret is never sent back to the browser. Changing `AUTH_KEY`, `AUTH_SALT`, the home URL or the blog ID can require re-entering the token.
+
+An encrypted replacement takes precedence over the server configuration. Without a replacement, HW Video uses `HW_VIDEO_MUX_TOKEN_ID` and `HW_VIDEO_MUX_TOKEN_SECRET` in private WordPress configuration or the `MUX_TOKEN_ID` and `MUX_TOKEN_SECRET` environment variables. Saving credentials leaves these server values untouched. If an encrypted pair cannot be read, reconnect in the settings screen. To deliberately return to server credentials, verify those values first and remove the override with `wp option delete hw_video_connection`.
 
 ## Editor workflow
 
@@ -69,6 +77,7 @@ Run on a disposable local installation with WooCommerce and HW Video active. Lea
 MUX_TOKEN_ID= MUX_TOKEN_SECRET= wp eval-file wp-content/plugins/hw-video/tests/integration.php --user="$TEST_ADMIN"
 MUX_TOKEN_ID=fixture-id MUX_TOKEN_SECRET=fixture-secret wp eval-file wp-content/plugins/hw-video/tests/mux.php --user="$TEST_ADMIN"
 MUX_TOKEN_ID=fixture-id MUX_TOKEN_SECRET=fixture-secret wp eval-file wp-content/plugins/hw-video/tests/mode.php --user="$TEST_ADMIN"
+wp eval-file wp-content/plugins/hw-video/tests/connection.php --user="$TEST_ADMIN"
 MUX_TOKEN_ID= MUX_TOKEN_SECRET= wp eval-file wp-content/plugins/hw-video/tests/litter.php --user="$TEST_ADMIN"
 MUX_TOKEN_ID=fixture-id MUX_TOKEN_SECRET=fixture-secret wp eval-file wp-content/plugins/hw-video/tests/cleanup.php --user="$TEST_ADMIN"
 node --check wp-content/plugins/hw-video/assets/litter.js
@@ -79,6 +88,10 @@ node --check wp-content/plugins/hw-video/assets/player.js
 ```
 
 ## Changelog
+
+### 0.4.3 — 2026-12-29
+
+Added Mux connection status, environment and token verification, encrypted credential replacement and a confirmation step for environment changes with existing videos.
 
 ### 0.4.2 — 2026-12-29
 

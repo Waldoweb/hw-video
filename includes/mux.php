@@ -3,6 +3,11 @@ defined( 'ABSPATH' ) || exit;
 
 // Configuration stays on the server. A partial configuration must never look like a working simulator.
 function hw_video_credentials() {
+	$saved = get_option( 'hw_video_connection' );
+	if ( false !== $saved ) {
+		// Never silently revert to a different account if decryption fails.
+		return hw_video_read_connection( $saved ) ?: array( '', '' );
+	}
 	return array(
 		defined( 'HW_VIDEO_MUX_TOKEN_ID' ) ? HW_VIDEO_MUX_TOKEN_ID : getenv( 'MUX_TOKEN_ID' ),
 		defined( 'HW_VIDEO_MUX_TOKEN_SECRET' ) ? HW_VIDEO_MUX_TOKEN_SECRET : getenv( 'MUX_TOKEN_SECRET' ),
@@ -19,7 +24,7 @@ function hw_video_provider() {
 		$settings = hw_video_settings();
 		return false === $settings['test_mode'] && home_url() === $settings['site'] ? 'mux' : 'mux-test';
 	}
-	return ! $id && ! $secret && in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ? 'simulated' : '';
+	return ! $id && ! $secret && false === get_option( 'hw_video_connection' ) && in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ? 'simulated' : '';
 }
 
 function hw_video_mux_error( $status = 0 ) {
