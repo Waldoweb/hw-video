@@ -72,7 +72,6 @@
 }
 .hwv-message progress { display: block; width: 100%; accent-color: var(--accent); height: 8px; }
 .hwv-usage { font-weight: 600; }
-.hwv-row:not(:has(.hwv-litter input:checked)) .hwv-single-use { display: none; }
 .hwv-status, #hwv-library, .hwv-results { margin-top: 10px; }
 .hwv-results .button-link {
 	display: flex;

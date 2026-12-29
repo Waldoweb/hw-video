@@ -91,6 +91,10 @@ node --check wp-content/plugins/hw-video/assets/player.js
 
 ## Changelog
 
+### 0.4.8 — 2026-12-29
+
+Removed the single-product usage label from all video rows.
+
 ### 0.4.7 — 2026-12-29
 
 Show “Used on this product” only for litter videos attached to one puppy.
