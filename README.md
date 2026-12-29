@@ -77,6 +77,10 @@ node --check wp-content/plugins/hw-video/assets/player.js
 
 ## Changelog
 
+### 0.4.1 — 2026-12-29
+
+Added a Settings link to the HW Video row on the Plugins screen for administrators.
+
 ### 0.4.0 — 2026-12-29
 
 Added explicit litter sharing, suggestions for later puppies, configurable matching fields and optional automatic cleanup after permanent deletion.
