@@ -19,6 +19,17 @@ function hw_video_cleanup_policy() {
 }
 
 function hw_video_settings_route() {
+	register_rest_route( 'hw-video/v1', '/settings/sync', array(
+		'methods'             => 'POST',
+		'permission_callback' => static function () {
+			return current_user_can( 'manage_options' );
+		},
+		'callback'            => 'hw_video_sync_library',
+		'args'                => array(
+			'after'    => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ),
+			'provider' => array( 'type' => 'string', 'required' => true, 'enum' => array( 'mux', 'mux-test' ) ),
+		),
+	) );
 	register_rest_route( 'hw-video/v1', '/settings', array(
 		'methods'             => 'POST',
 		'permission_callback' => static function () {

@@ -28,10 +28,13 @@ $can_save = is_ssl() && hw_video_connection_key();
 	<p id="hwv-feedback" role="alert"></p>
 	<div class="hwv-actions">
 		<button type="button" class="button" id="hwv-check" <?php disabled( ! $connected ); ?>><?php esc_html_e( 'Test Connection', 'hw-video' ); ?></button>
+		<button type="button" class="button" id="hwv-sync" aria-describedby="hwv-sync-description" <?php disabled( ! $connected ); ?>><?php esc_html_e( 'Sync with Mux', 'hw-video' ); ?></button>
 		<button type="button" class="button" id="hwv-replace" aria-controls="hwv-credentials" aria-expanded="false" <?php disabled( ! $can_save ); ?>>
 			<?php echo $connected ? esc_html__( 'Replace Credentials', 'hw-video' ) : esc_html__( 'Connect Mux', 'hw-video' ); ?>
 		</button>
 	</div>
+	<p class="description" id="hwv-sync-description"><?php esc_html_e( 'Sync checks playback in the active library and hides unavailable videos. It never deletes videos from Mux.', 'hw-video' ); ?></p>
+	<p id="hwv-sync-result" role="status"></p>
 	<?php if ( ! $can_save ) : ?>
 		<p><?php esc_html_e( 'Saving credentials requires HTTPS, PHP Sodium and WordPress authentication keys.', 'hw-video' ); ?></p>
 	<?php endif; ?>

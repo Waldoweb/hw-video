@@ -15,6 +15,12 @@ Test mode defaults to on. Switching modes changes the active library and the cli
 
 Without credentials the simulator is available only in WordPress environments marked `local` or `development`. Incomplete credentials disable the panel. The simulator, test assets and permanent assets have separate library views. Keep a site's Mux environment consistent when rotating tokens.
 
+### Manual sync
+
+If you delete a video in Mux, go to **WooCommerce → HW Video → Mux Connection → Sync with Mux**. Keep the settings page open until the check finishes. The button checks public playback links in the active library, including clips uploaded with older credentials. It does not import assets or make changes in Mux.
+
+When Mux reports an invalid playback ID, HW Video hides that clip on all product pages, in library searches and in litter suggestions. The editor keeps an **Unavailable on Mux** entry with a **Remove** action for each linked product. A later sync restores playback in its original position wherever the clip is still attached if the link works again. Inconclusive responses leave the current state unchanged and count as skipped.
+
 ### Replacing credentials
 
 Administrators can select **Replace Credentials** and test the new token before saving. For a rotation, create the new token in the same Mux environment, verify the saved connection and then revoke the old token in Mux. Changing environments requires confirmation when the site has existing Mux video records. Existing public playback links can continue to work, but the new environment cannot manage the old assets. Switching environments does not migrate videos or change test mode.
@@ -78,6 +84,7 @@ Run on a disposable local installation with WooCommerce and HW Video active. Lea
 ```sh
 MUX_TOKEN_ID= MUX_TOKEN_SECRET= wp eval-file wp-content/plugins/hw-video/tests/integration.php --user="$TEST_ADMIN"
 MUX_TOKEN_ID=fixture-id MUX_TOKEN_SECRET=fixture-secret wp eval-file wp-content/plugins/hw-video/tests/mux.php --user="$TEST_ADMIN"
+MUX_TOKEN_ID=fixture-id MUX_TOKEN_SECRET=fixture-secret wp eval-file wp-content/plugins/hw-video/tests/sync.php --user="$TEST_ADMIN"
 MUX_TOKEN_ID=fixture-id MUX_TOKEN_SECRET=fixture-secret wp eval-file wp-content/plugins/hw-video/tests/mode.php --user="$TEST_ADMIN"
 wp eval-file wp-content/plugins/hw-video/tests/connection.php --user="$TEST_ADMIN"
 MUX_TOKEN_ID= MUX_TOKEN_SECRET= wp eval-file wp-content/plugins/hw-video/tests/litter.php --user="$TEST_ADMIN"
@@ -90,6 +97,10 @@ node --check wp-content/plugins/hw-video/assets/player.js
 ```
 
 ## Changelog
+
+### 0.4.9 — 2026-12-29
+
+Added **Sync with Mux** to check playback manually, hide unavailable videos across products and restore clips when their public links work again.
 
 ### 0.4.8 — 2026-12-29
 

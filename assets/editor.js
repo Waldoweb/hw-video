@@ -184,8 +184,8 @@
 			litter.render( row );
 			const notices = [];
 			if ( video.products > 1 ) notices.push( sprintf( __( 'Shared by %d puppies.', 'hw-video' ), video.products ) );
-			if ( video.uses > 1 ) notices.push( __( 'Renaming changes all uses.', 'hw-video' ) );
-			if ( title.readOnly ) notices.push( __( 'Title is read-only.', 'hw-video' ) );
+			if ( video.uses > 1 && video.canRename ) notices.push( __( 'Renaming changes all uses.', 'hw-video' ) );
+			if ( title.readOnly && video.state !== 'unavailable' ) notices.push( __( 'Title is read-only.', 'hw-video' ) );
 			usage.textContent = notices.join( ' ' );
 			message.replaceChildren();
 			updateControls();

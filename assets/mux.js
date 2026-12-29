@@ -53,6 +53,8 @@ window.hwVideoMux = function ( row, preview, video, file, api ) {
 		if ( canceled ) return;
 		if ( record.state === 'ready' ) {
 			ready( record.playback );
+		} else if ( record.state === 'unavailable' ) {
+			status.textContent = __( 'Unavailable on Mux. Hidden on all product pages.', 'hw-video' );
 		} else if ( record.state === 'expired' ) {
 			status.textContent = __( 'Mux test expired. Remove this entry and upload again.', 'hw-video' );
 		} else if ( record.state === 'failed' || record.state === 'pending' || ( record.state === 'waiting' && ! file ) ) {
@@ -118,7 +120,7 @@ window.hwVideoMux = function ( row, preview, video, file, api ) {
 		}
 	}
 
-	if ( [ 'ready', 'expired' ].includes( video.state ) ) handle( video, 0 );
+	if ( [ 'ready', 'expired', 'unavailable' ].includes( video.state ) ) handle( video, 0 );
 	else if ( file ) start();
 	else poll();
 

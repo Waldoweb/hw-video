@@ -118,7 +118,7 @@ function hw_video_authorize( $request ) {
 		return false;
 	}
 	if ( 'PATCH' === $request->get_method() ) {
-		if ( 'expired' === hw_video_state( $id ) ) {
+		if ( in_array( hw_video_state( $id ), array( 'expired', 'unavailable' ), true ) ) {
 			return false;
 		}
 		$uses = hw_video_uses( $id );
@@ -152,7 +152,7 @@ function hw_video_summary( $id ) {
 		'products'   => count( array_filter( $uses, static function ( $post_id ) {
 			return 'product' === get_post_type( $post_id );
 		} ) ),
-		'canRename'  => 'expired' !== $state && hw_video_can_rename( $uses ),
+		'canRename'  => ! in_array( $state, array( 'expired', 'unavailable' ), true ) && hw_video_can_rename( $uses ),
 		'state'      => $state,
 		'playback'   => 'ready' === $state ? get_post_meta( $id, '_hw_video_playback', true ) : '',
 	);
@@ -308,6 +308,9 @@ function hw_video_upload( $request ) {
 	$state = hw_video_mux_check( $id );
 	if ( is_wp_error( $state ) ) {
 		return $state;
+	}
+	if ( 'unavailable' === $state ) {
+		return new WP_Error( 'hw_video_unavailable', __( 'This video is unavailable on Mux. Add a new video instead.', 'hw-video' ), array( 'status' => 409 ) );
 	}
 	if ( in_array( $state, array( 'ready', 'processing' ), true ) ) {
 		return array( 'video' => hw_video_summary( $id ) );

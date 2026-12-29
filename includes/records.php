@@ -153,7 +153,7 @@ function hw_video_state( $id ) {
 		return 'ready';
 	}
 	$state = get_post_meta( $id, '_hw_video_status', true ) ?: 'pending';
-	if ( 'mux-test' === hw_video_provider() && 'ready' === $state
+	if ( 'mux-test' === hw_video_provider() && in_array( $state, array( 'ready', 'unavailable' ), true )
 		&& time() >= (int) get_post_meta( $id, '_hw_video_expires', true ) ) {
 		return 'expired';
 	}
