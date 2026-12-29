@@ -17,6 +17,7 @@
 	form.addEventListener( 'submit', async event => {
 		event.preventDefault();
 		const data = { mother: mother.value.trim(), birthday: birthday.value.trim(), cleanup: cleanup.checked };
+		data.litterTitle = form.elements.litterTitle.value.trim();
 		if ( ! testMode.disabled ) data.testMode = testMode.checked;
 		const controls = Array.from( form.elements ).filter( field => ! field.disabled );
 		controls.forEach( field => { field.disabled = true; } );

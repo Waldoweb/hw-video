@@ -86,6 +86,10 @@ window.hwVideoLitter = function ( panel, api, write, element, button, libraryLin
 			status.textContent = __( 'Saving…', 'hw-video' );
 			try {
 				const data = { puppies, key, fields: fields(), action };
+				const categories = document.getElementById( 'product_catchecklist' );
+				if ( action === 'mark' && categories ) {
+					data.fields.categories = Array.from( categories.querySelectorAll( 'input[type=checkbox]:checked' ), input => Number( input.value ) );
+				}
 				const record = await write( () => api( '/' + id + '/share', 'POST', data ) );
 				row.dispatchEvent( new CustomEvent( 'hwv-shared', { detail: record } ) );
 				const messages = {

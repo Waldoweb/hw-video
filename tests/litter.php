@@ -20,6 +20,7 @@ $call = static function ( $path, $data = array(), $expected = 200, $method = 'PO
 $admin = get_current_user_id();
 $original = get_option( 'hw_video_settings' );
 $created = array();
+$category = 0;
 $mother = wp_rand( 100000, 999999 );
 $make = static function ( $name, $mom, $date ) use ( &$created ) {
 	$id = $created[] = wp_insert_post( array(
@@ -29,7 +30,7 @@ $make = static function ( $name, $mom, $date ) use ( &$created ) {
 	return $id;
 };
 try {
-	$call( 'settings', array( 'mother' => 'test_mother', 'birthday' => 'test_dob', 'cleanup' => false ) );
+	$call( 'settings', array( 'mother' => 'test_mother', 'birthday' => 'test_dob', 'litterTitle' => '{mother}’s {breed} Litter', 'cleanup' => false ) );
 	$first = $make( 'A', $mother, '20261018' );
 	$second = $make( 'B', array( (string) $mother ), '2026-10-18' );
 	$third = $make( 'C', $mother, '20261018' );
@@ -86,9 +87,30 @@ try {
 	$check( 2 === count( $call( "products/$third/videos/litter" )['suggestions'] ), 'Missing marked clip' );
 	$call( "$base/$individual/share", array( 'puppies' => array(), 'key' => $info['key'], 'action' => 'unmark' ) );
 	$check( array( $first ) === hw_video_uses( $individual ) && 1 === count( $call( "products/$third/videos/litter" )['suggestions'] ), 'Stopping suggestions affected an attachment' );
+
+	$breed = "Test Breed $mother";
+	$term = wp_insert_term( $breed, 'product_cat' );
+	$check( ! is_wp_error( $term ), 'Cannot create test category' );
+	$category = $term['term_id'];
+	$input = array( 'mother' => 'Bella the Bichon', 'birthday' => '20261101', 'categories' => array( $category ) );
+	$identity = $call( "$base/litter", array( 'fields' => $input ) );
+	$mark = array( 'fields' => $input, 'key' => $identity['key'], 'action' => 'mark', 'puppies' => array() );
+	$unmark = array_merge( $mark, array( 'action' => 'unmark' ) );
+	$first_title = "Bella’s $breed Litter";
+	$check( $first_title === $call( "$base/$individual/share", $mark )['title'], 'Wrong litter name' );
+	$next = $create( $base, 'Another clip' );
+	$check( "$first_title (2)" === $call( "$base/$next/share", $mark )['title'], 'Missing litter number' );
+	$restored = $call( "$base/$individual/share", $unmark );
+	$check( 'A alone' === $restored['title'] && 1 === $restored['autoNumber'], 'Original name was not restored' );
+	$call( "$base/$next", array( 'title' => 'My custom name', 'uses' => 1 ), 200, 'PATCH' );
+	$check( 'My custom name' === $call( "$base/$next/share", $unmark )['title'], 'Lost custom title on unmark' );
+	$check( 'My custom name' === $call( "$base/$next/share", $mark )['title'], 'Lost custom title on mark' );
 	WP_CLI::success( 'Litter sharing checks passed.' );
 } finally {
 	wp_set_current_user( $admin );
+	if ( $category ) {
+		wp_delete_term( $category, 'product_cat' );
+	}
 	foreach ( array_reverse( $created ) as $id ) {
 		if ( $id && get_post( $id ) ) {
 			wp_delete_post( $id, true );

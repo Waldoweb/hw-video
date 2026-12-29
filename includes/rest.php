@@ -13,8 +13,9 @@ function hw_video_register_routes() {
 	$fields = array(
 		'type' => 'object',
 		'properties' => array(
-			'mother'   => array( 'type' => 'string', 'maxLength' => 200 ),
-			'birthday' => array( 'type' => 'string', 'maxLength' => 10 ),
+			'mother'     => array( 'type' => 'string', 'maxLength' => 200 ),
+			'birthday'   => array( 'type' => 'string', 'maxLength' => 10 ),
+			'categories' => array( 'type' => 'array', 'items' => array( 'type' => 'integer', 'minimum' => 1 ), 'maxItems' => 100 ),
 		),
 		'additionalProperties' => false,
 	);
@@ -270,17 +271,22 @@ function hw_video_rename( $request ) {
 			array( 'status' => 409, 'video' => $current )
 		);
 	}
-	if ( 'simulated' !== hw_video_provider() && 'ready' === $current['state'] ) {
-		$synced = hw_video_mux_title( $id, $title );
+	$result = hw_video_update_title( $id, $title, $title );
+	if ( ! is_wp_error( $result ) && ! $request['autoNumber'] ) {
+		delete_post_meta( $id, '_hw_video_auto_title' );
+		delete_post_meta( $id, '_hw_video_litter_title' );
+	}
+	return is_wp_error( $result ) ? $result : hw_video_summary( $id );
+}
+
+function hw_video_update_title( $id, $title, $mux_title ) {
+	if ( 'simulated' !== hw_video_provider() && 'ready' === hw_video_state( $id ) ) {
+		$synced = hw_video_mux_title( $id, $mux_title );
 		if ( is_wp_error( $synced ) ) {
 			return $synced;
 		}
 	}
-	$result = wp_update_post( wp_slash( array( 'ID' => $id, 'post_title' => $title ) ), true );
-	if ( ! is_wp_error( $result ) && ! $request['autoNumber'] ) {
-		delete_post_meta( $id, '_hw_video_auto_title' );
-	}
-	return is_wp_error( $result ) ? $result : hw_video_summary( $id );
+	return wp_update_post( wp_slash( array( 'ID' => $id, 'post_title' => $title ) ), true );
 }
 
 function hw_video_sort( $request ) {

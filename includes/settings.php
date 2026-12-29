@@ -3,11 +3,12 @@ defined( 'ABSPATH' ) || exit;
 
 function hw_video_settings() {
 	return wp_parse_args( get_option( 'hw_video_settings', array() ), array(
-		'mother'    => 'mother',
-		'birthday'  => 'birthday',
-		'test_mode' => true,
-		'site'      => '',
-		'policy'    => '',
+		'mother'       => 'mother',
+		'birthday'     => 'birthday',
+		'litter_title' => '{mother}’s {breed} Litter',
+		'test_mode'    => true,
+		'site'         => '',
+		'policy'       => '',
 	) );
 }
 
@@ -25,15 +26,20 @@ function hw_video_settings_route() {
 		},
 		'callback'            => 'hw_video_save_settings',
 		'args'                => array(
-			'mother'    => array( 'type' => 'string', 'required' => true, 'pattern' => '^[a-zA-Z0-9][a-zA-Z0-9_-]{0,190}$' ),
-			'birthday'  => array( 'type' => 'string', 'required' => true, 'pattern' => '^[a-zA-Z0-9][a-zA-Z0-9_-]{0,190}$' ),
-			'testMode'  => array( 'type' => 'boolean' ),
-			'cleanup'   => array( 'type' => 'boolean', 'required' => true ),
+			'mother'      => array( 'type' => 'string', 'required' => true, 'pattern' => '^[a-zA-Z0-9][a-zA-Z0-9_-]{0,190}$' ),
+			'birthday'    => array( 'type' => 'string', 'required' => true, 'pattern' => '^[a-zA-Z0-9][a-zA-Z0-9_-]{0,190}$' ),
+			'litterTitle' => array( 'type' => 'string', 'maxLength' => 150 ),
+			'testMode'    => array( 'type' => 'boolean' ),
+			'cleanup'     => array( 'type' => 'boolean', 'required' => true ),
 		),
 	) );
 }
 
 function hw_video_save_settings( $request ) {
+	$format = sanitize_text_field( $request['litterTitle'] ?? hw_video_settings()['litter_title'] );
+	if ( '' === $format || preg_match( '/[{}]/', str_replace( array( '{mother}', '{breed}', '{birthday}' ), '', $format ) ) ) {
+		return new WP_Error( 'hw_video_title_format', __( 'Enter a title format using only {mother}, {breed} or {birthday} as placeholders.', 'hw-video' ), array( 'status' => 400 ) );
+	}
 	if ( $request['mother'] === $request['birthday'] ) {
 		return new WP_Error( 'hw_video_fields', __( 'Choose two different field names.', 'hw-video' ), array( 'status' => 400 ) );
 	}
@@ -49,11 +55,12 @@ function hw_video_save_settings( $request ) {
 		return new WP_Error( 'hw_video_mode', __( 'Automatic cleanup requires permanent Mux uploads.', 'hw-video' ), array( 'status' => 400 ) );
 	}
 	$settings = array(
-		'mother'    => $request['mother'],
-		'birthday'  => $request['birthday'],
-		'test_mode' => $test_mode,
-		'site'      => home_url(),
-		'policy'    => $request['cleanup'] ? ( hw_video_cleanup_policy() ?: wp_generate_uuid4() ) : '',
+		'mother'       => $request['mother'],
+		'birthday'     => $request['birthday'],
+		'litter_title' => $format,
+		'test_mode'    => $test_mode,
+		'site'         => home_url(),
+		'policy'       => $request['cleanup'] ? ( hw_video_cleanup_policy() ?: wp_generate_uuid4() ) : '',
 	);
 	update_option( 'hw_video_settings', $settings );
 	return $settings === hw_video_settings() ? true : hw_video_write_error();
@@ -96,6 +103,13 @@ function hw_video_settings_page() {
 						<td><input class="regular-text" required id="hw-video-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $settings[ $key ] ); ?>"></td>
 					</tr>
 				<?php endforeach; ?>
+				<tr>
+					<th><label for="hw-video-litter-title"><?php esc_html_e( 'Litter video title', 'hw-video' ); ?></label></th>
+					<td>
+						<input type="text" class="regular-text" required maxlength="150" id="hw-video-litter-title" name="litterTitle" value="<?php echo esc_attr( $settings['litter_title'] ); ?>">
+						<p class="description"><?php esc_html_e( 'Use {mother}, {breed} and {birthday}. The breed comes from the puppy’s product category. Mux always includes the birthday on automatic litter titles.', 'hw-video' ); ?></p>
+					</td>
+				</tr>
 			</table>
 			<h2><?php esc_html_e( 'Automatic cleanup', 'hw-video' ); ?></h2>
 			<label><input type="checkbox" name="cleanup" <?php checked( (bool) hw_video_cleanup_policy() ); ?> <?php disabled( 'mux' !== $provider ); ?>>

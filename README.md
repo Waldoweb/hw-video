@@ -38,7 +38,9 @@ Open a product with permission to edit it and upload files. The **Videos** panel
 In **WooCommerce → HW Video**, administrators can change the product meta keys used for mother and birthday. The defaults are `mother` and `birthday`. Use the ACF field name, not the label or field key. Ordinary saved product meta works without ACF. The classic editor also reads unsaved top-level ACF fields.
 
 - Mother can be a single post ID, a single-item relationship or an exact text value. Prefer an ID when two mothers might share a name. Dates must be valid `YYYYMMDD` (ACF date picker storage) or `YYYY-MM-DD`. Missing or ambiguous values disable matching.
-- Once the mother and birthday are set, check **Litter video** on a ready clip. It saves immediately and suggests the clip to future matches, even if this is the first puppy. Give the clip a litter-wide title because marking it stops automatic title changes.
+- Once the mother and birthday are set, check **Litter video** on a ready clip. It saves immediately and suggests the clip to future matches, even if this is the first puppy.
+- Automatically named clips become **Bella’s Cavachon Litter**, **Bella’s Cavachon Litter (2)** and so on. Mux adds the birthday, for example **Bella’s Cavachon Litter – 2026-11-01**. Unchecking restores the original automatic title. A manual edit takes precedence in both directions.
+- Set **Litter video title** in the plugin settings using `{mother}`, `{breed}` and `{birthday}`. The format applies when marking a clip. The mother’s name excludes a suffix like “the Bichon”. Breed uses the puppy’s selected WooCommerce category or the default product category when none is selected. If multiple unrelated categories are selected, the breed is omitted. Matching still uses only mother and birthday.
 - Matching puppies appear below the checkbox. Select the ones you want and choose **Share with selected**. Already linked puppies are checked and disabled. Each puppy keeps its own video order.
 - On another matching puppy, choose a title under **Videos from this litter** to attach it. Unchecking **Litter video** stops suggestions for the whole litter and keeps existing links. If the mother or birthday was wrong, uncheck the box before changing the litter details.
 - **Use existing video** remains available for manual reuse regardless of litter fields.
@@ -88,6 +90,10 @@ node --check wp-content/plugins/hw-video/assets/player.js
 ```
 
 ## Changelog
+
+### 0.4.6 — 2026-12-29
+
+Added configurable automatic litter titles with the mother’s name, puppy breed, clip numbering and birthday in Mux. Manual titles are preserved.
 
 ### 0.4.5 — 2026-12-29
 

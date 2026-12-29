@@ -122,7 +122,16 @@
 		const info = element( 'div', 'hwv-info' );
 		info.append( title, controls );
 		row.append( preview, info, usage, message, element( 'div', 'hwv-sharing' ) );
-		row.addEventListener( 'hwv-shared', event => saved( event.detail ) );
+		row.addEventListener( 'hwv-shared', event => {
+			// A litter toggle may rename the clip. Preserve edits typed during the request.
+			if ( autoNumber || ! row.classList.contains( 'is-dirty' ) ) {
+				clearTimeout( renameTimer );
+				row.classList.remove( 'is-dirty' );
+				title.value = event.detail.title;
+				autoNumber = event.detail.autoNumber;
+			}
+			saved( event.detail );
+		} );
 		row.addEventListener( 'hwv-ready', () => {
 			row.dataset.ready = 'true';
 			litter.render( row );
