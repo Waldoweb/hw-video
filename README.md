@@ -1,6 +1,6 @@
 # HW Video
 
-Upload video directly from the classic WooCommerce product editor to Mux, edit titles during upload and reuse the same clip across products. The editor includes a Mux thumbnail and inline preview. This build leaves storefront rendering and existing embeds unchanged.
+Upload video directly from the classic WooCommerce product editor to Mux, edit titles during upload and reuse the same clip across products. The editor includes a Mux thumbnail and inline preview. The storefront shows a responsive player and leaves existing embeds in place.
 
 ## Connect Mux
 
@@ -17,10 +17,23 @@ Without credentials the simulator is available only in WordPress environments ma
 
 Open a product with permission to edit it and upload files. The **Videos** panel defaults to the position below **Product gallery**.
 
-- Enter a product name and drop or select multiple videos. Adjust titles inline. Blur or press Enter to save. Titles and links save separately from product changes, including on auto-drafts.
+- Drop or select multiple videos before or after entering the product name. On an unnamed product, the suggestions start as `Video 1`, `Video 2` and so on. Entering `Bella` updates them to `Bella`, `Bella 2` and so on without saving the product. The original number stays with the clip when you reorder.
+- Editing a video title yourself stops automatic updates for that clip. Leave the field or press Enter to save. Sharing or detaching a clip also stops automatic naming. Older videos keep their current titles. Video changes save separately from the product, including on auto-drafts.
 - Stay on the page while uploading. After processing starts, the editor checks progress and WP-Cron can finish synchronization in the background. Click a ready thumbnail to preview the video.
 - UpChunk retries interrupted chunks. **Retry** can restart an interrupted transfer while the tab still holds the file. After closing the tab, check the status, then remove an incomplete entry and reselect the file if needed.
 - Choose **Use existing video** on a second product to share a ready clip. Ordering is independent per product. Renaming affects every use and requires edit access to each linked post. **Remove** detaches only from the current product.
+
+## Storefront and Oxygen
+
+On a single product page HW Video uses the WooCommerce `woocommerce_after_single_product_summary` hook. With one playable clip it shows the player and title. With several, the first clip in product order loads and labeled thumbnails select the others. The gallery is hidden for empty products, simulations, failed or unfinished uploads and expired test clips. Playback uses the stored public playback ID. There are no Mux management API requests on storefront visits.
+
+In an Oxygen product template, place **[hw_video]** in a Shortcode element where the player should appear. On another page use `[hw_video product_id="123"]` with the product's WordPress ID. Product descriptions and short descriptions that include the shortcode take precedence over the automatic placement. For a custom template that also runs the WooCommerce hook, disable the default placement to guarantee exact positioning.
+
+```php
+add_filter( 'hw_video_auto_display', '__return_false' );
+```
+
+The gallery fits its container up to 880px wide. Override `figure.hw-video-gallery` in the theme to change its maximum width. The player works alongside Vimeo embeds. No Vimeo data is migrated or removed.
 
 ## Implementation
 
@@ -37,9 +50,14 @@ MUX_TOKEN_ID= MUX_TOKEN_SECRET= wp eval-file wp-content/plugins/hw-video/tests/i
 MUX_TOKEN_ID=fixture-id MUX_TOKEN_SECRET=fixture-secret wp eval-file wp-content/plugins/hw-video/tests/mux.php --user="$TEST_ADMIN"
 node --check wp-content/plugins/hw-video/assets/editor.js
 node --check wp-content/plugins/hw-video/assets/mux.js
+node --check wp-content/plugins/hw-video/assets/player.js
 ```
 
 ## Changelog
+
+### 0.3.0 — 2026-12-29
+
+Added automatic video titles for unsaved products, a responsive storefront gallery, and the `[hw_video]` shortcode for Oxygen and WordPress.
 
 ### 0.2.0 — 2026-12-29
 

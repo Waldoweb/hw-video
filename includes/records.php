@@ -71,12 +71,19 @@ function hw_video_attach( $post_id, $video_id ) {
 		 ON DUPLICATE KEY UPDATE video_id = %d",
 		$post_id, $video_id, $post_id, $video_id
 	) );
+	// A reused clip keeps its own title even when later detached from all but one product.
+	if ( $result && count( hw_video_uses( $video_id ) ) > 1 ) {
+		delete_post_meta( $video_id, '_hw_video_auto_title' );
+	}
 	return false === $result ? hw_video_write_error() : true;
 }
 
 function hw_video_detach( $post_id, $video_id ) {
 	global $wpdb;
 	$result = $wpdb->delete( $wpdb->prefix . 'hw_video_links', array( 'post_id' => $post_id, 'video_id' => $video_id ) );
+	if ( $result ) {
+		delete_post_meta( $video_id, '_hw_video_auto_title' );
+	}
 	return false === $result ? hw_video_write_error() : true;
 }
 
@@ -109,4 +116,16 @@ function hw_video_forget_links( $post_id, $post ) {
 		wp_clear_scheduled_hook( 'hw_video_mux_check', array( (int) $post_id ) );
 		$wpdb->delete( $table, array( 'video_id' => $post_id ) );
 	}
+}
+
+function hw_video_state( $id ) {
+	if ( 'simulated' === hw_video_provider() ) {
+		return 'ready';
+	}
+	$state = get_post_meta( $id, '_hw_video_status', true ) ?: 'pending';
+	if ( 'mux-test' === hw_video_provider() && 'ready' === $state
+		&& time() >= (int) get_post_meta( $id, '_hw_video_expires', true ) ) {
+		return 'expired';
+	}
+	return $state;
 }

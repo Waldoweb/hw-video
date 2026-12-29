@@ -39,12 +39,18 @@ try {
 	$call( 'GET', $a, array(), 401 );
 	wp_set_current_user( $admin );
 
-	$clip = array( 'title' => 'One', 'token' => bin2hex( random_bytes( 16 ) ) );
+	$clip = array( 'title' => 'Video 1', 'autoNumber' => 1, 'token' => bin2hex( random_bytes( 16 ) ) );
 	$call( 'POST', $a, array( 'title' => ' ', 'token' => $clip['token'] ), 400 );
 	$call( 'POST', $a, array( 'title' => 'One', 'token' => 'invalid' ), 400 );
 	$one = $created[] = $call( 'POST', $a, $clip )['id'];
 	$check( $one === $call( 'POST', $a, $clip )['id'], 'Retry created a duplicate' );
-	$two = $created[] = $call( 'POST', $a, array( 'title' => 'Two', 'token' => bin2hex( random_bytes( 16 ) ) ) )['id'];
+	$check( 1 === $call( 'GET', $a )[0]['autoNumber'], 'Forgot automatic title on the auto-draft' );
+	$call( 'PATCH', "$a/$one", array( 'title' => 'Product name', 'autoNumber' => 1, 'uses' => 1 ) );
+	$manual = $call( 'PATCH', "$a/$one", array( 'title' => 'One', 'uses' => 1 ) );
+	$check( 0 === $manual['autoNumber'], 'Manual edit did not disable automatic naming' );
+	$call( 'PATCH', "$a/$one", array( 'title' => 'Stale name', 'autoNumber' => 1, 'uses' => 1 ), 409 );
+	$check( 'One' === get_post_field( 'post_title', $one ), 'Overwrote manual title' );
+	$two = $created[] = $call( 'POST', $a, array( 'title' => 'Two', 'autoNumber' => 2, 'token' => bin2hex( random_bytes( 16 ) ) ) )['id'];
 	wp_update_post( array( 'ID' => $first, 'post_status' => 'draft' ) );
 	$check( array( $one, $two ) === hw_video_ids( $first ), 'Draft lost links' );
 	$call( 'PATCH', "$b/$two", array( 'title' => 'Unlinked', 'uses' => 1 ), 403 );
@@ -52,7 +58,10 @@ try {
 	$library = $call( 'GET', "$b/library", array( 'search' => 'Two' ) );
 	$check( in_array( $two, wp_list_pluck( $library['videos'], 'id' ), true ), 'Missing library clip' );
 	$call( 'PUT', "$b/$one" );
-	$call( 'PUT', "$b/$two" );
+	$linked = $call( 'PUT', "$b/$two" );
+	$check( 0 === $linked['autoNumber'], 'Reused clip follows another product name' );
+	$call( 'PATCH', "$a/$two", array( 'title' => 'Another name', 'autoNumber' => 2, 'uses' => 2 ), 409 );
+	$check( '' === do_shortcode( '[hw_video product_id="' . $first . '"]' ), 'Simulator produced a storefront player' );
 	$call( 'PUT', "$b/$one" );
 	$call( 'PUT', $a, array( 'ids' => array( $two, $one ) ) );
 	$call( 'PUT', $a, array( 'ids' => array( $one ) ), 409 );

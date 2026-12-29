@@ -9,12 +9,14 @@ function hw_video_can_edit( $product_id ) {
 function hw_video_register_routes() {
 	$base = '/products/(?P<product_id>[1-9]\d*)/videos';
 	$title = array( 'type' => 'string', 'required' => true, 'maxLength' => 200 );
+	$auto_number = array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 );
 	$routes = array(
 		'' => array(
 			array( 'GET', 'hw_video_list', array() ),
 			array( 'POST', 'hw_video_create', array(
-				'title' => $title,
-				'token' => array( 'type' => 'string', 'required' => true, 'pattern' => '^[a-f0-9]{32}$' ),
+				'title'      => $title,
+				'autoNumber' => $auto_number,
+				'token'      => array( 'type' => 'string', 'required' => true, 'pattern' => '^[a-f0-9]{32}$' ),
 			) ),
 			array( 'PUT', 'hw_video_sort', array(
 				'ids' => array(
@@ -33,8 +35,9 @@ function hw_video_register_routes() {
 			array( 'PUT', 'hw_video_link', array() ),
 			array( 'DELETE', 'hw_video_unlink', array() ),
 			array( 'PATCH', 'hw_video_rename', array(
-				'title' => $title,
-				'uses'  => array( 'type' => 'integer', 'required' => true, 'minimum' => 1 ),
+				'title'      => $title,
+				'autoNumber' => $auto_number,
+				'uses'       => array( 'type' => 'integer', 'required' => true, 'minimum' => 1 ),
 			) ),
 		),
 	);
@@ -106,28 +109,19 @@ function hw_video_can_rename( $uses ) {
 	return true;
 }
 
-function hw_video_state( $id ) {
-	if ( 'simulated' === hw_video_provider() ) {
-		return 'ready';
-	}
-	$state = get_post_meta( $id, '_hw_video_status', true ) ?: 'pending';
-	if ( 'mux-test' === hw_video_provider() && 'ready' === $state
-		&& time() >= (int) get_post_meta( $id, '_hw_video_expires', true ) ) {
-		return 'expired';
-	}
-	return $state;
-}
-
 function hw_video_summary( $id ) {
 	$uses = hw_video_uses( $id );
 	$state = hw_video_state( $id );
+	$auto = get_post_meta( $id, '_hw_video_auto_title', true );
+	$automatic = isset( $auto['product'], $auto['number'] ) && array( $auto['product'] ) === $uses;
 	return array(
-		'id'        => (int) $id,
-		'title'     => get_post_field( 'post_title', $id, 'raw' ),
-		'uses'      => count( $uses ),
-		'canRename' => 'expired' !== $state && hw_video_can_rename( $uses ),
-		'state'     => $state,
-		'playback'  => 'ready' === $state ? get_post_meta( $id, '_hw_video_playback', true ) : '',
+		'autoNumber' => $automatic ? $auto['number'] : 0,
+		'id'         => (int) $id,
+		'title'      => get_post_field( 'post_title', $id, 'raw' ),
+		'uses'       => count( $uses ),
+		'canRename'  => 'expired' !== $state && hw_video_can_rename( $uses ),
+		'state'      => $state,
+		'playback'   => 'ready' === $state ? get_post_meta( $id, '_hw_video_playback', true ) : '',
 	);
 }
 
@@ -196,6 +190,12 @@ function hw_video_create( $request ) {
 	if ( is_wp_error( $id ) ) {
 		return $id;
 	}
+	if ( ! $existing && $request['autoNumber'] ) {
+		update_post_meta( $id, '_hw_video_auto_title', array(
+			'product' => $product_id,
+			'number'  => $request['autoNumber'],
+		) );
+	}
 	$result = hw_video_attach( $product_id, $id );
 	return is_wp_error( $result ) ? $result : hw_video_summary( $id );
 }
@@ -218,6 +218,14 @@ function hw_video_rename( $request ) {
 	}
 	$id = (int) $request->get_url_params()['video_id'];
 	$current = hw_video_summary( $id );
+	// Another editor may have shared or manually named the clip since this tab loaded.
+	if ( $request['autoNumber'] && $request['autoNumber'] !== $current['autoNumber'] ) {
+		return new WP_Error(
+			'hw_video_auto_disabled',
+			__( 'The existing video title was kept.', 'hw-video' ),
+			array( 'status' => 409, 'video' => $current )
+		);
+	}
 	if ( $current['uses'] !== $request['uses'] ) {
 		return new WP_Error(
 			'hw_video_usage_changed',
@@ -232,6 +240,9 @@ function hw_video_rename( $request ) {
 		}
 	}
 	$result = wp_update_post( wp_slash( array( 'ID' => $id, 'post_title' => $title ) ), true );
+	if ( ! is_wp_error( $result ) && ! $request['autoNumber'] ) {
+		delete_post_meta( $id, '_hw_video_auto_title' );
+	}
 	return is_wp_error( $result ) ? $result : hw_video_summary( $id );
 }
 

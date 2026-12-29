@@ -8,6 +8,7 @@
 	const mux = panel.dataset.provider !== 'simulated';
 	const base = '/hw-video/v1/products/' + panel.dataset.product + '/videos';
 	const api = ( path = '', method = 'GET', data ) => wp.apiFetch( { path: base + path, method, data } );
+	const productTitle = document.getElementById( 'title' );
 	const picker = panel.querySelector( '[type=file]' );
 	const drop = panel.querySelector( '.hwv-drop' );
 	const toggle = panel.querySelector( '.hwv-toggle' );
@@ -86,6 +87,20 @@
 		}
 	}
 
+	function suggestedTitle( number ) {
+		const name = productTitle?.value.trim();
+		if ( ! name ) return sprintf( __( 'Video %d', 'hw-video' ), number );
+		const suffix = number > 1 ? ' ' + number : '';
+		return name.slice( 0, 200 - suffix.length ) + suffix;
+	}
+
+	// Update the suggestions immediately, then save after typing pauses.
+	function refreshTitles() {
+		for ( const row of list.children ) row.dispatchEvent( new Event( 'hwv-product-name' ) );
+	}
+	productTitle?.addEventListener( 'input', refreshTitles );
+	productTitle?.addEventListener( 'change', refreshTitles );
+
 	function addRow( video, file ) {
 		const row = element( 'li', 'hwv-row' );
 		const preview = element( 'div', 'hwv-preview' );
@@ -109,7 +124,9 @@
 		if ( file ) list.append( row );
 		else list.insertBefore( row, list.querySelector( 'li:not([data-id])' ) );
 
-		let url, timer, cancelTransfer;
+		let url, timer, cancelTransfer, renameTimer;
+		let autoNumber = video.autoNumber;
+		row.dataset.number = autoNumber;
 		// Development sites often use HTTP, where randomUUID isn't available.
 		const token = file && Array.from( crypto.getRandomValues( new Uint8Array( 16 ) ),
 			byte => byte.toString( 16 ).padStart( 2, '0' ) ).join( '' );
@@ -144,6 +161,7 @@
 			if ( mux && ! cancelTransfer ) {
 				cancelTransfer = window.hwVideoMux( row, preview, record, file, api );
 			}
+			if ( ! record.autoNumber || ! record.canRename ) autoNumber = 0;
 			video = record;
 			row.dataset.id = video.id;
 			title.readOnly = ! video.canRename;
@@ -172,12 +190,14 @@
 
 		async function save() {
 			if ( ! row.isConnected || title.readOnly || remove.disabled ) return;
+			clearTimeout( renameTimer );
+			const number = autoNumber;
 			const value = title.value.trim();
 			if ( ! value ) {
 				message.replaceChildren( __( 'Enter a title.', 'hw-video' ), ' ', button( __( 'Retry', 'hw-video' ), save ) );
 				return;
 			}
-			if ( video.id && value === video.title ) {
+			if ( video.id && value === video.title && video.autoNumber === number ) {
 				title.value = video.title;
 				row.classList.remove( 'is-dirty' );
 				message.replaceChildren();
@@ -187,17 +207,28 @@
 			message.textContent = __( 'Saving…', 'hw-video' );
 			try {
 				const record = await write( () => video.id
-					? api( '/' + video.id, 'PATCH', { title: value, uses: video.uses } )
-					: api( '', 'POST', { title: value, token } ) );
+					? api( '/' + video.id, 'PATCH', { title: value, uses: video.uses, autoNumber: number } )
+					: api( '', 'POST', { title: value, token, autoNumber: number } ) );
 				saved( record );
 				if ( title.value.trim() === value ) title.value = record.title;
-				if ( title.value === record.title ) {
+				if ( title.value === record.title && autoNumber === record.autoNumber ) {
 					row.classList.remove( 'is-dirty' );
 					message.textContent = mux ? '' : __( 'Saved', 'hw-video' );
 				} else if ( document.activeElement !== title ) {
 					queueMicrotask( save );
 				}
 			} catch ( error ) {
+				if ( error.code === 'hw_video_auto_disabled' ) {
+					const stillAutomatic = !! autoNumber;
+					clearTimeout( renameTimer );
+					saved( error.data.video );
+					if ( stillAutomatic ) {
+						title.value = video.title;
+						row.classList.remove( 'is-dirty' );
+					}
+					message.textContent = errorMessage( error );
+					return;
+				}
 				if ( error.code === 'hw_video_usage_changed' ) saved( error.data.video );
 				message.replaceChildren( errorMessage( error ), ' ', button( __( 'Retry', 'hw-video' ), save ) );
 			} finally {
@@ -205,11 +236,20 @@
 			}
 		}
 
-		title.addEventListener( 'input', () => {
+		row.addEventListener( 'hwv-product-name', () => {
+			if ( ! autoNumber || title.readOnly ) return;
+			title.value = suggestedTitle( autoNumber );
+			clearTimeout( renameTimer );
 			row.classList.toggle( 'is-dirty', title.value !== video.title );
+			if ( video.id && title.value !== video.title ) renameTimer = setTimeout( save, 650 );
+		} );
+		title.addEventListener( 'input', () => {
+			clearTimeout( renameTimer );
+			autoNumber = 0;
+			row.classList.toggle( 'is-dirty', title.value !== video.title || !! video.autoNumber );
 		} );
 		title.addEventListener( 'blur', () => {
-			if ( video.id && title.value !== video.title ) save();
+			if ( video.id && ( title.value !== video.title || autoNumber !== video.autoNumber ) ) save();
 		} );
 		title.addEventListener( 'keydown', event => {
 			if ( event.key === 'Enter' ) {
@@ -240,15 +280,14 @@
 
 	function select( files ) {
 		status.replaceChildren();
-		const name = document.getElementById( 'title' )?.value.trim();
+		let number = Math.max( list.childElementCount, ...Array.from( list.children, row => Number( row.dataset.number ) ) );
 		for ( const file of files ) {
 			if ( ! file.type.startsWith( 'video/' ) || ! file.size ) {
 				status.textContent = __( 'Skipped empty files or unsupported file types.', 'hw-video' );
 				continue;
 			}
-			const number = list.childElementCount + 1;
-			const suggested = name ? name + ( number > 1 ? ' ' + number : '' ) : sprintf( __( 'Video %d', 'hw-video' ), number );
-			addRow( { title: suggested.slice( 0, 200 ) }, file );
+			number++;
+			addRow( { title: suggestedTitle( number ), autoNumber: number }, file );
 		}
 		picker.value = '';
 	}
@@ -316,12 +355,14 @@
 	};
 
 	async function load() {
+		const initialName = productTitle?.value;
 		drop.disabled = toggle.disabled = true;
 		status.textContent = __( 'Loading videos…', 'hw-video' );
 		try {
 			const videos = await api();
 			list.replaceChildren();
 			videos.forEach( video => addRow( video ) );
+			if ( initialName !== productTitle?.value ) refreshTitles();
 			status.replaceChildren();
 			drop.disabled = toggle.disabled = false;
 		} catch ( error ) {

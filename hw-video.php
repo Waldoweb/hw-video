@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       HW Video
  * Plugin URI:        https://github.com/Waldoweb/hw-video
- * Description:       Upload directly to Mux and reuse videos in the WooCommerce product editor.
- * Version:           0.2.0
+ * Description:       Upload and share Mux videos in WooCommerce and display them on product pages.
+ * Version:           0.3.0
  * Author:            Hostetler Web
  * Author URI:        https://hostetlerweb.com
  * Update URI:        https://github.com/Waldoweb/hw-video
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'HW_VIDEO_VERSION', '0.2.0' );
+define( 'HW_VIDEO_VERSION', '0.3.0' );
 define( 'HW_VIDEO_FILE', __FILE__ );
 
 require_once __DIR__ . '/includes/records.php';
@@ -26,6 +26,11 @@ add_action( 'deleted_post', 'hw_video_forget_links', 10, 2 );
 
 require_once __DIR__ . '/includes/mux.php';
 add_action( 'hw_video_mux_check', 'hw_video_mux_check' );
+
+require_once __DIR__ . '/includes/storefront.php';
+add_shortcode( 'hw_video', 'hw_video_shortcode' );
+add_action( 'woocommerce_after_single_product_summary', 'hw_video_product_player', 5 );
+
 if ( hw_video_provider() ) {
 	require_once __DIR__ . '/includes/rest.php';
 	require_once __DIR__ . '/includes/editor.php';
