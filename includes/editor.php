@@ -53,8 +53,6 @@ function hw_video_panel( $post ) {
 		<p class="hwv-note"><?php esc_html_e( 'Upload simulation. Titles and links save automatically. Files stay on this device.', 'hw-video' ); ?></p>
 		<?php elseif ( 'mux-test' === $provider ) : ?>
 		<p class="hwv-note"><?php esc_html_e( 'Mux test mode. Public, watermarked clips last up to 10 seconds and expire after 24 hours.', 'hw-video' ); ?></p>
-		<?php else : ?>
-		<p class="hwv-note"><?php esc_html_e( 'Uploads go directly to Mux. Anyone with the playback link can watch.', 'hw-video' ); ?></p>
 		<?php endif; ?>
 		<input type="file" accept="video/*" multiple hidden>
 		<button class="hwv-drop" type="button">

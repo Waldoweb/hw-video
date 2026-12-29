@@ -89,6 +89,10 @@ node --check wp-content/plugins/hw-video/assets/player.js
 
 ## Changelog
 
+### 0.4.4 — 2026-12-29
+
+Removed the permanent upload notice from the product editor’s Videos panel.
+
 ### 0.4.3 — 2026-12-29
 
 Added Mux connection status, environment and token verification, encrypted credential replacement and a confirmation step for environment changes with existing videos.
